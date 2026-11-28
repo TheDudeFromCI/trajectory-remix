@@ -559,7 +559,7 @@ export class StudioUI {
       n.append(node('span', id, 'truncate'), node('span', ` → ${e.window}`, 'event-node-window'));
       const notes = this.comments?.count('event', id) || 0;
       if (notes) { const badge = node('span', undefined, 'event-node-comments'); badge.append(icon('comment'), node('span', String(notes))); n.append(badge); }
-      n.title = `Depends on: ${e.after.join(', ') || 'root'}${notes ? ` · ${notes} open comment${notes === 1 ? '' : 's'}` : ''}`;
+      n.title = `${id} (${e.window})\ndepends on: ${e.after.join(', ') || 'root'}${notes ? `\n${notes} open comment${notes === 1 ? '' : 's'}` : ''}`;
       n.style.setProperty('--tone', `var(--pastel-${this.windowTone(e.window)})`);
       Object.assign(n.style, {left: p.x + 'px', top: p.y + 'px', width: p.width + 'px'}); chart.append(n);
     }
