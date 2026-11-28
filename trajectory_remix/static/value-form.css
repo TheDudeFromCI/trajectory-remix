@@ -1,0 +1,20 @@
+/* Nested value forms (value-form.js): labeled rows, lists and groups with add/remove buttons. */
+.vf-form, .vf-group { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.vf-group { margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-200); }
+.vf-row { display: grid; grid-template-columns: 180px minmax(0, 1fr) auto; align-items: start; gap: var(--space-2); }
+.vf-label { padding-top: 7px; color: var(--ink-muted); font-size: 13px; text-transform: capitalize; overflow-wrap: anywhere; }
+.vf-row > input:not([type=checkbox]), .vf-row > textarea, .vf-item > input:not([type=checkbox]), .vf-item > textarea { width: 100%; min-width: 0; }
+.vf-row > input[type=checkbox] { margin-top: 8px; }
+.vf-row textarea, .vf-item textarea { min-height: 64px; font-family: var(--font-sans); }
+.vf-list { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); min-width: 0; }
+.vf-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-2); width: 100%; }
+.vf-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.vf-add input { width: 180px; }
+.vf-add select { width: 120px; }
+.vf-empty { color: var(--ink-faint); font-size: 12px; font-style: italic; }
+.vf-view { display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: 2px var(--space-3); margin: 0; font-size: 13px; }
+.vf-view dt { color: var(--ink-muted); text-transform: capitalize; }
+.vf-view dd { margin: 0; overflow-wrap: anywhere; }
+.vf-view dd > .vf-view { padding-left: var(--space-2); border-left: 2px solid var(--border); }
+.vf-view-list { margin: 0; padding-left: var(--space-4); }
+@media (max-width: 900px) { .vf-row { grid-template-columns: minmax(0, 1fr) auto; } .vf-label { grid-column: 1 / -1; padding-top: 0; } }

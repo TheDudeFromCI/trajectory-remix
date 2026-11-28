@@ -526,7 +526,7 @@ step. Element IDs used by the tests are stable; keep them when you rearrange mar
 | `graph.html` | App shell: header, the views, status bar and dialogs. |
 | `style.css` | Theme tokens (the *Dark Cyan Base* design system) and shared components: buttons, fields, widgets, tags, tabs, menus, progress bars, tooltips, dialogs, tables. |
 | `graph.css` | Layout of the shell, Editor, Jobs and Metrics views and the status bar. |
-| `sampler.css`, `project-settings.css` | The Sampler view and the settings forms. |
+| `sampler.css`, `value-form.css`, `project-settings.css` | The Sampler view, its nested field forms and the settings forms. |
 | `shell.js` | View tabs, disclosure menus, keyboard-navigable tab panels and the `[data-tip]` tooltip. |
 | `layout.js` | Draggable splitters (sizes are CSS variables on the view, kept in `localStorage`), and moving the timeline controls into the status bar while the timeline is hidden. |
 | `views.js` | `showView()` / `currentView()`; dispatches a `studio-view` event that loads Jobs, Metrics and the Sampler on demand. |
@@ -536,7 +536,7 @@ step. Element IDs used by the tests are stable; keep them when you rearrange mar
 | `metrics-view.js` | Renders the population and per-trajectory metrics payloads. |
 | `window-render.js` | Readable window view: header fields, chat bubbles, tool name lists for `tools` windows (`tool-list-view.js`), tolerant JSON formatting, Markdown text, collapsed NOOP runs, and the Raw view. Visual only. |
 | `markdown-view.js`, `markdown-inline.js`, `window-markdown.css` | Markdown for window text, built with DOM calls only (never `innerHTML`). Text with no Markdown syntax is returned as the plain text node. |
-| `sampler.js`, `project-settings.js` | The Sampler workbench and the settings form editors. |
+| `sampler.js`, `value-form.js`, `project-settings.js` | The Sampler workbench, the nested field forms it uses for entries, rules, sampler settings and run instructions, and the settings form editors. |
 
 The poll loop runs every 1.5 s. Anything it renders must update in place: use
 `reconcile()` for lists and the idempotent setters for text, attributes and classes, so
