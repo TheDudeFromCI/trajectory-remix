@@ -5,6 +5,7 @@ import {renderReviewPack} from './review-pack.js';
 import {persistCollapse} from './collapse-state.js';
 import {ChoiceField} from './choice-field.js';
 import {resolveDefinition} from './tokenizer-store.js';
+import {compilationSettings} from './compilation-settings.js';
 const copy = value => structuredClone(value);
 const node = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
 const button = (text, run) => { const n = node('button', text); n.type = 'button'; n.onclick = run; return n; };
@@ -247,7 +248,7 @@ export function renderDefaultSettings(container, initial, options = {}) {
     }
   });
   other.append(node('h4', 'Trajectory size labels'), sizes, node('p', 'A trajectory gets the label whose total tokens are nearest (log2) to its estimated total tokens.', 'settings-help'));
-  other.append(grid, node('p', 'Split fractions must total 1. Changing settings never rewrites existing trajectories.', 'settings-help')); container.append(other, status);
+  other.append(grid, node('p', 'Split fractions must total 1. Changing settings never rewrites existing trajectories.', 'settings-help')); container.append(other, compilationSettings(current, write, input), status);
   report(options.notice || 'Changes remain in this settings draft until Save settings.');
 }
 

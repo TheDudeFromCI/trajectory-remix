@@ -147,6 +147,19 @@ Changing the enabled warnings can make earlier signoffs stale.
 | Log cache size (MiB) | Project-wide retained log cap. Default 1024, blank means unlimited. |
 | Random extra tools (%) | Chance that each tool you didn't choose is still listed in a `tool_schema` event, so the agent learns to ignore unneeded tools. Default 50, `0` turns it off. Applies to Assembly and to manual tool checkboxes. |
 
+## Compilation
+
+The **Compilation** section sets what compiled trajectories (Tick history previews and
+compiled exports) are built against. Match it to the model you plan to train.
+
+| Setting | Notes |
+| --- | --- |
+| Physical window slots | How many window slots your model has, counting the spare Available window. Default 9, so up to 8 windows can be open at once. A trajectory that needs more fails to preview or export with an error naming the slot count. Range 2–257. |
+| Write the slot number in each window header | Off by default, so headers read `{"purpose": …, "reasoning_effort": …}`. Turn it on to add `"slot": N` at the start. Use it when your training setup finds a window's slot by reading its header, which window references need. Leave it off if slots reach the model another way, such as slot embeddings. |
+
+The REST settings fields are `physical_slots` and `header_slot`. Compiled shard manifests record
+`active_window_limit` (slots minus one) and `header_slot`, so training code can check them.
+
 ## Review criteria
 
 In the **Review Settings** tab, each criterion is a line of text with an optional

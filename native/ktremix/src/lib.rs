@@ -73,7 +73,11 @@ pub enum Error {
     #[error("{0}")]
     Encoding(String),
     /// The scheduler ran out of active window capacity.
-    #[error("Active window capacity exceeded (limit {limit}, excluding Available)")]
+    #[error(
+        "Trajectory needs more open windows than the {} physical slots allow \
+         (at most {limit} open, plus the Available reserve)",
+        limit + 1
+    )]
     WindowLimitExceeded { limit: usize },
     /// The trajectory exceeded the configured compiled row budget.
     #[error("Compilation row bound exceeded (limit {limit})")]

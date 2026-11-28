@@ -64,7 +64,8 @@ class EventInput(Delete):
 
 class PreviewInput(Delete):
     profile: str
-    active_limit: int = Field(default=8, ge=1, le=256)
+    # None previews against the project's physical_slots setting.
+    active_limit: int | None = Field(default=None, ge=1, le=256)
     seed: int = 0
     max_frames: int = Field(default=1000, ge=1, le=5000)
     source: GraphSource | None = None

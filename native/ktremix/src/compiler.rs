@@ -60,6 +60,8 @@ pub struct Options {
     pub seed: serde_json::Number,
     /// Upper bound on rows per compilation. Larger graphs fail instead of exhausting memory.
     pub max_rows: usize,
+    /// Write each window's physical slot into its header as `"slot"`, ahead of `purpose`.
+    pub header_slot: bool,
 }
 
 impl Default for Options {
@@ -68,6 +70,7 @@ impl Default for Options {
             active_limit: 32,
             seed: 0.into(),
             max_rows: DEFAULT_MAX_ROWS,
+            header_slot: false,
         }
     }
 }
@@ -233,7 +236,7 @@ impl Compiler {
     }
 
     /// Returns the shard manifest fields that describe this compiler: format
-    /// version, contract, seed, window limit and tokenizer hashes. Pass it to
+    /// version, contract, seed, window limit, header format and tokenizer hashes. Pass it to
     /// [`shard::ShardWriter::new`](crate::shard::ShardWriter::new).
     pub fn manifest(&self) -> Value {
         json!({
@@ -244,6 +247,7 @@ impl Compiler {
             "compiler": VERSION,
             "seed": self.options.seed,
             "active_window_limit": self.options.active_limit,
+            "header_slot": self.options.header_slot,
             "profile_sha256": self.profile_sha256,
             "tokenizer": {
                 "sha256": self.tokenizer_sha256,
@@ -497,12 +501,13 @@ impl Compiler {
     pub(crate) fn header(&self, window: &Window, slot: u32) -> Result<Vec<Token>> {
         #[derive(Serialize)]
         struct Header<'a> {
-            slot: u32,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            slot: Option<u32>,
             purpose: &'a str,
             reasoning_effort: Option<&'a str>,
         }
         let payload = serde_json::to_string(&Header {
-            slot,
+            slot: self.options.header_slot.then_some(slot),
             purpose: &window.purpose,
             reasoning_effort: window.reasoning_effort.as_deref(),
         })?;
