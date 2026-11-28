@@ -91,7 +91,7 @@ a detached draft with empty windows and events. `get_authoring_guide` topics are
   characters are cut with `line_truncated` set. Continue from the returned `next_offset` or the last log sequence.
 - **Only checked edits.** Every editing tool validates what it writes: the authoring tools for events and windows,
   `set_graph_metric` against the metric's choices (origin `agent_annotation`), and `set_graph_split` against the
-  fixed splits. There is no raw source or metadata patch, so an agent can't, for example, set a stage or write
+  fixed splits. There is no raw source, metadata or event patch, so an agent can't, for example, set a stage or write
   an unchecked metric. Stages change through reviews and in the dashboard.
 - **Not available over MCP:** full log exports and advanced project settings (use REST or the dashboard), and browser
   Preferences and Undo history.

@@ -38,7 +38,7 @@ def created(client):
 
 def test_raw_patching_is_not_offered(client):
     tools = {t["name"] for t in client.get("/api/mcp/tools").json()["tools"]}
-    assert "patch_graph" not in tools
+    assert not {"patch_graph", "patch_graph_event"} & tools
     assert {"view_graph_metrics", "set_graph_metric", "set_graph_split"} <= tools
     assert mcp(client, "patch_graph", id="x", expected_revision=1, patch={}).status_code == 422
 

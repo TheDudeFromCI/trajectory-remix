@@ -25,15 +25,6 @@ class ListInput(DTO):
     offset: int = Field(default=0, ge=0)
 
 
-class Edit(Read):
-    expected_revision: int = Field(ge=1)
-    patch: dict[str, JsonValue]
-
-
-class EventEdit(Edit):
-    event_id: str
-
-
 class Guide(DTO):
     topic: Literal["start", "dependencies", "tools-chat", "export", "generation"] = "start"
 
@@ -77,7 +68,6 @@ TASKS = {
         GraphSource,
         "Create a detached graph draft; structural errors remain editable.",
     ),
-    "patch_graph_event": (EventEdit, "Patch one event, including after dependencies, with CAS."),
     "export_graphs": (Export, "Start a real raw/compiled export job; inspect before downloading."),
     "generate_graphs": (
         SamplerRun,
@@ -194,10 +184,6 @@ class GraphAgent:
             )
         if name == "create_graph":
             return result(s.commands.create(args.to_dict()))
-        if name == "patch_graph_event":
-            return result(
-                s.commands.patch_event(args.id, args.event_id, args.patch, args.expected_revision)
-            )
         if name == "export_graphs":
             job = s.artifacts.start_export(args.options, profile=args.profile)
             s.worker.kick(job)
