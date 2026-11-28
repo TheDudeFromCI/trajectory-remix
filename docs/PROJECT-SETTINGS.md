@@ -1,8 +1,8 @@
 # Project settings
 
 **Settings** (in the header) holds the things shared by everyone using a project: model
-endpoints and roles, tokenizer profiles, tools and defaults, on the **Models & defaults**,
-**Tools**, **Storage** and **Advanced JSON** tabs. The **Review Settings** tab holds the review
+endpoints and roles, tokenizer profiles, tools and defaults, on the **Endpoints**,
+**Tokenizers & defaults**, **Tools**, **Storage** and **Advanced JSON** tabs. The **Review Settings** tab holds the review
 options, the generation prompts and the review checklists.
 
 ![Project settings](images/dashboard/settings.png)
@@ -17,7 +17,7 @@ You bring your own OpenAI-compatible server. Remix doesn't launch, probe or down
 models.
 
 1. Start your server.
-2. In **Settings → Models & defaults**, enter a unique endpoint ID and click **Add endpoint**.
+2. In **Settings → Endpoints**, enter a unique endpoint ID and click **Add endpoint**.
 3. Fill in the **base URL** (for example `https://api.openai.com/v1`), the exact
    **model** name, a **concurrent-request limit** and a **retry count** for transport
    errors. Remix adds `/chat/completions` by default. Check **Use Responses API** on
@@ -80,7 +80,7 @@ never go into project settings, sources, instructions or logs.
 You only need a profile for **Tick history** preview and for compiled export. Graph
 authoring, generation, review and metrics never touch a tokenizer.
 
-1. Expand **Tokenizer profiles**, enter an ID and choose the tokenizer's JSON file.
+1. In **Settings → Tokenizers & defaults**, expand **Tokenizer profiles**, enter an ID and choose the tokenizer's JSON file.
 2. Map all twelve logical controls to dedicated special tokens that already exist in
    the file. Recognized spellings are preselected, and you can pick others.
 3. Save. Profiles with missing or duplicate mappings are rejected, as are files with

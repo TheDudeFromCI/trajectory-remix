@@ -1,4 +1,4 @@
-import {renderProjectSettings, renderGenerationSettings} from './project-settings.js';
+import {renderEndpointSettings, renderDefaultSettings, renderGenerationSettings} from './project-settings.js';
 import {renderValidationSettings} from './validation-settings.js';
 import {JobsView} from './jobs-view.js';
 import {renderMetrics} from './metrics-view.js';
@@ -762,7 +762,8 @@ export class StudioUI {
     const settings = JSON.parse($('settings-json').value);
     const opts = {getSettings: () => JSON.parse($('settings-json').value), onChange: draft => { $('settings-json').value = json(parkSettings(draft)); }};
     if ($('validation-settings-editor')) renderValidationSettings($('validation-settings-editor'), this.settingsRecord.validation_warnings || [], opts);
-    if ($('endpoint-settings-editor')) renderProjectSettings($('endpoint-settings-editor'), settings, opts);
+    if ($('endpoint-settings-editor')) renderEndpointSettings($('endpoint-settings-editor'), settings, opts);
+    if ($('default-settings-editor')) renderDefaultSettings($('default-settings-editor'), settings, opts);
     if ($('review-settings-editor')) renderGenerationSettings($('review-settings-editor'), settings, {...opts, loadDefaultChecklists: async () => (await api('/settings/default-review-checklists')).review_checklists, loadDefaultPrompts: async () => api('/generation/prompts/default'), footer: this.reviewFoot ||= $('review-settings-foot')});
   }
   async openSettings() {
@@ -849,7 +850,7 @@ export class StudioUI {
       const row = node('div', undefined, 'role-row'); row.append(node('span', name, 'muted'), roles[role] ? tag(roles[role], 'accent', 'mono') : tag('Not configured', role === 'draft' ? 'danger' : 'faint')); roleList.append(row);
     }
     box.append(roleList);
-    $('generation-endpoints-button').onclick = () => { if (JSON.stringify(stable(JSON.parse($('settings-json').value))) !== JSON.stringify(stable(parkSettings(this.settings))) && !confirm('Discard unsaved settings and open Project Settings?')) return; $('generation-settings-dialog').close(); return this.openSettings(); };
+    $('generation-endpoints-button').onclick = () => { if (JSON.stringify(stable(JSON.parse($('settings-json').value))) !== JSON.stringify(stable(parkSettings(this.settings))) && !confirm('Discard unsaved settings and open Project Settings?')) return; $('generation-settings-dialog').close(); $('settings-tab-endpoints')?.click(); return this.openSettings(); };
     const grid = node('div', undefined, 'form-grid two'); box.append(grid);
     const field = (text, id, value) => { const label = node('label', text), input = node('input'); input.type = 'number'; input.id = id; input.value = value; label.append(input); grid.append(label); return input; };
     const saved = loadRunInputs();
