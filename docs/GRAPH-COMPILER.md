@@ -54,7 +54,7 @@ the source's `noop_loss_weight`, and all other framing inherits its event's supe
 
 | Piece | Tokens |
 | --- | --- |
-| Window header | CTX begin, compact JSON `{slot, purpose, reasoning_effort}`, CTX end |
+| Window header | CTX begin, compact JSON `{purpose, reasoning_effort}`, CTX end. With the `header_slot` setting, `{slot, purpose, reasoning_effort}` |
 | Tool call | tool-begin control, a JSON string tool ID, a literal colon (and tool-end / response-begin / response-end as the flags request) |
 | Chat | MSG begin, JSON string speaker, colon, content, MSG end |
 | Window reference | the window-ref control followed by **eight lowercase hex digits** of a u32, one ordinary token per digit |
@@ -84,7 +84,8 @@ Timing exists only in compiled output. The compiler assigns ticks like this:
   are ordered by event ID, and external openings skip the reserve. Physical slots come from a
   reproducible RNG seeded by the export seed and trajectory UUID, so they vary across trajectories
   and can be reused. `active_limit` is the peak number of Active windows, with one extra slot for
-  the reserve.
+  the reserve. It defaults to the project's `physical_slots` setting minus one; a preview or export
+  request can still pass its own `active_limit`.
 - **What each prediction sees.** Every insertion has a causal frontier. All predictions in a frame
   share a pre-commit frontier, so simultaneous targets can't see each other.
 

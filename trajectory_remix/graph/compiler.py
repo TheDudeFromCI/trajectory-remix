@@ -97,7 +97,9 @@ class GraphCompiler:
     ``active_limit`` caps simultaneously active windows, ``seed`` fixes physical
     slot assignment (same source and seed give identical arrays), ``max_rows``
     bounds a single trajectory, and ``settings`` supplies project tool and
-    reasoning-level contracts for validation. Raises :class:`CompileError` if the
+    reasoning-level contracts for validation. ``active_limit`` and ``header_slot``
+    default to the project's ``physical_slots - 1`` and ``header_slot`` settings
+    (32 and false without settings). Raises :class:`CompileError` if the
     native compiler rejects the profile or options.
     """
 
@@ -107,14 +109,20 @@ class GraphCompiler:
         self,
         profile: TokenizerProfile,
         *,
-        active_limit=32,
+        active_limit=None,
         seed=0,
         settings: ProjectSettings | None = None,
         max_rows=DEFAULT_MAX_ROWS,
+        header_slot=None,
     ):
+        if active_limit is None:
+            active_limit = 32 if settings is None else settings.physical_slots - 1
+        if header_slot is None:
+            header_slot = settings is not None and settings.header_slot
         self.profile = TokenizerProfile.model_validate(profile.model_dump())
         self.controls = self.profile.special_tokens
         self.active_limit, self.seed, self.settings = active_limit, seed, settings
+        self.header_slot = header_slot
         if type(max_rows) is not int or max_rows < 1:
             raise ValueError("max_rows must be positive")
         self.max_rows = max_rows
@@ -127,6 +135,7 @@ class GraphCompiler:
                 active_limit=active_limit,
                 seed=seed,
                 max_rows=max_rows,
+                header_slot=header_slot,
             )
         except ValueError as error:
             raise CompileError(str(error)) from error
@@ -205,6 +214,7 @@ class GraphCompiler:
                     self.profile.fingerprint,
                     self.seed,
                     self.active_limit,
+                    self.header_slot,
                 ]
             ),
             "source_hash": source.intrinsic_hash,

@@ -90,7 +90,8 @@ class Compiler:
     token IDs. ``settings`` is an optional project settings snapshot used to
     check tool contracts and reasoning levels. Remaining keyword options are
     ``active_limit`` (most simultaneously active windows), ``seed`` (slot
-    assignment) and ``max_rows``. Build one ``Compiler`` and reuse it.
+    assignment), ``max_rows`` and ``header_slot`` (write the physical slot
+    into each window header). Build one ``Compiler`` and reuse it.
     """
 
     def __init__(self, profile, *, settings=None, **options):

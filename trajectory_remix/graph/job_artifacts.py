@@ -7,7 +7,7 @@ class JobArtifacts:
     def __init__(self, jobs, artifacts):
         self.jobs, self.store, self.artifacts = jobs, jobs.store, artifacts
 
-    def start_export(self, options, *, profile=None, active_limit=8, seed=0):
+    def start_export(self, options, *, profile=None, active_limit=None, seed=0):
         # Snapshot references/settings in one read/write transaction. Immutable
         # revisions remain readable if a source is subsequently edited/deleted.
         from dataclasses import asdict

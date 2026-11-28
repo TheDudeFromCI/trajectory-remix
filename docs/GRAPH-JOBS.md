@@ -116,7 +116,7 @@ All under `/api/v1` and authenticated like the rest of the studio. The headless 
 | `GET /jobs/{id}/logs?after=&limit=` | Cursor page, last cursor, truncation flag |
 | `GET /logs/usage`, `DELETE /logs?job=` | Retained bytes and cap, and clearing |
 | `POST /logs/{id}/export` | 202 with a snapshot download job |
-| `POST /exports` `{options, profile, active_limit, seed}` | 202 with a pinned export job |
+| `POST /exports` `{options, profile, active_limit, seed}` | 202 with a pinned export job. `active_limit` defaults to the project's `physical_slots` minus one |
 | `GET /jobs/{id}/artifacts/{filename}` | A leased download, or 404 |
 | `GET /changes?after=&limit=` | Bounded invalidations, the latest cursor, and a `resync` flag |
 

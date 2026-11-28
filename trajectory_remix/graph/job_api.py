@@ -46,7 +46,8 @@ class HistoryInput(DTO):
 class ExportInput(DTO):
     options: dict[str, JsonValue] = Field(default_factory=dict)
     profile: str | None = None
-    active_limit: int = Field(default=8, ge=1)
+    # None compiles against the project's physical_slots setting.
+    active_limit: int | None = Field(default=None, ge=1)
     seed: int = 0
 
 
