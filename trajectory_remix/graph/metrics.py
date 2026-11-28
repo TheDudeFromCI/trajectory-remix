@@ -90,7 +90,7 @@ class MetricService:
         if key not in defs:
             raise ValueError("Unknown metric definition")
         spec = defs[key]
-        if origin not in ("manual_annotation", "export"):
+        if origin not in ("manual_annotation", "agent_annotation", "export"):
             raise ValueError("Annotation origin must be manual_annotation or export")
         if spec["scope"] == "export" and (
             origin != "export" or not profile_fingerprint or not compiler_version
@@ -108,6 +108,8 @@ class MetricService:
             type(value) not in (int, float) or not -float("inf") < value < float("inf")
         ):
             raise ValueError("Expected finite numeric value")
+        if spec.get("sampled") and (type(value) is not int or value < 0):
+            raise ValueError("Targets are whole numbers of 0 or more")
         before = record.source.to_dict()
         source = deepcopy(before)
         source.setdefault("metadata", {}).setdefault("metrics", {})[key] = dict(

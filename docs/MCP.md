@@ -54,7 +54,10 @@ for you to copy, not calls this document makes.
 | Create an event | `create_event` | `{"id":"UUID","expected_revision":2,"event_id":"note","window":"notes","kind":"agent_text","content":"Confirmed."}` |
 | Post initial tool schemas | `post_tool_schema` | `{"id":"UUID","expected_revision":3,"tool_ids":["chat"]}` |
 | Change dependencies | `update_event` | `{"id":"UUID","event_id":"think","expected_revision":2,"after":["input"]}` |
-| Mark an intentional Auto split | `patch_graph` | `{"id":"UUID","expected_revision":3,"patch":{"metadata":{"split":"Auto"}}}` |
+| Mark an intentional Auto split | `set_graph_split` | `{"id":"UUID","expected_revision":3,"split":"Auto"}` |
+| Read a trajectory's metrics | `view_graph_metrics` | `{"id":"UUID"}` |
+| Set a metric (a pin when sampling) | `set_graph_metric` | `{"id":"UUID","expected_revision":3,"key":"stakes","value":"high"}` |
+| Clear a metric | `set_graph_metric` | `{"id":"UUID","expected_revision":4,"key":"stakes","value":null}` |
 | Generate (only when authorized) | `generate_graphs` | `{"requests":[{"seed":137,"overrides":{"domain":"software_engineering","stakes":"high"}}],"instructions":{}}` |
 | Write a new draft for one trajectory (only when authorized) | `draft_graph` | `{"id":"UUID","expected_revision":4}` |
 | Assemble its draft into the graph in place (only when authorized) | `assemble_graph` | `{"id":"UUID","expected_revision":5}` |
@@ -86,6 +89,10 @@ a detached draft with empty windows and events. `get_authoring_guide` topics are
 - **Reads are bounded.** `read_graph` deliberately returns one full source, while session and status responses leave out
   big tokenizer, matrix and run payloads. Result and log pages default to 20 and max out at 100. Log lines over 2,000
   characters are cut with `line_truncated` set. Continue from the returned `next_offset` or the last log sequence.
+- **Only checked edits.** Every editing tool validates what it writes: the authoring tools for events and windows,
+  `set_graph_metric` against the metric's choices (origin `agent_annotation`), and `set_graph_split` against the
+  fixed splits. There is no raw source or metadata patch, so an agent can't, for example, set a stage or write
+  an unchecked metric. Stages change through reviews and in the dashboard.
 - **Not available over MCP:** full log exports and advanced project settings (use REST or the dashboard), and browser
   Preferences and Undo history.
 - **Downloads.** MCP returns file paths, never session tokens or archives. Fetching them needs the `X-Remix-Token` from the
