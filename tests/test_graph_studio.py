@@ -286,20 +286,16 @@ def test_real_raw_compiled_and_log_downloads(client):
 
 def test_agent_tasks_share_commands(client):
     tools = client.get("/api/mcp/tools").json()["tools"]
-    assert "patch_graph_event" in {t["name"] for t in tools}
+    names = {t["name"] for t in tools}
+    assert "update_event" in names and not {"patch_graph", "patch_graph_event"} & names
     assert all("sandbox" not in t["name"] for t in tools)
     r = client.post("/api/mcp/call", json={"name": "create_graph", "arguments": source()}).json()
     ident = r["source"]["id"]
     edited = client.post(
         "/api/mcp/call",
         json={
-            "name": "patch_graph_event",
-            "arguments": {
-                "id": ident,
-                "event_id": "b",
-                "expected_revision": 1,
-                "patch": {"after": []},
-            },
+            "name": "update_event",
+            "arguments": {"id": ident, "event_id": "b", "expected_revision": 1, "after": []},
         },
     )
     assert edited.status_code == 200

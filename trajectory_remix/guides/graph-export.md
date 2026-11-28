@@ -18,7 +18,7 @@ Once completed, read `/api/v1/jobs/{id}/manifest` and download listed files,
 `manifest.json`, or `download.zip` from `/api/v1/jobs/{id}/artifacts/{filename}`
 with the local session token. Files expire after 24 hours and may disappear
 sooner through OS cleanup. Sources/settings are pinned when the job starts.
-Missing split warns and auto-assigns; explicit `Auto` is intentional. Known
+Missing split warns and auto-assigns; explicit `Auto` (set with `set_graph_split`) is intentional. Known
 families stay together; conflicting explicit family splits block export.
 
 Browser Undo is local and uses settled changed-entry deltas with source guards.
