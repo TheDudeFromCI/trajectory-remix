@@ -62,7 +62,7 @@ $('event-kind').value='chat_message'; $('event-kind').dispatchEvent(new Event('c
 $('event-window').value='chat'; $('event-window').dispatchEvent(new Event('change'));
 $('event-content').value='Hi'; $('event-content').dispatchEvent(new Event('input'));
 $('event-apply').click(); assert.equal(ui.draft.events['chat-event'].chat.speaker,'User');
-assert.ok($('timeline').querySelector('[title="Depends on: root"]'));
+assert.ok($('timeline').querySelector('button').title.endsWith('\ndepends on: root'));
 // Tool partial JSON survives raw/form round trips.
 ui.settings.tools.echo={name:'Echo',input_schema:{type:'object',properties:{text:{type:'string'}}}};
 const toolOption=document.createElement('option');toolOption.value='echo';toolOption.textContent='Echo';$('tool-id').append(toolOption);
@@ -117,7 +117,7 @@ $('window-grid').querySelector('.window-raw').click();
 assert.equal($('window-grid').querySelector('.window-raw').getAttribute('aria-pressed'),'true');
 assert.ok($('window-grid').querySelector('.window-tokens'));
 $('window-grid').querySelector('.window-raw').click();
-const tickNode=$('timeline').querySelector('button'); assert.ok(tickNode.title.includes('Depends on:'));
+const tickNode=$('timeline').querySelector('button'); assert.ok(tickNode.title.includes('\ndepends on:'));
 $('first-tick').click(); assert.equal(ui.position,0);
 // Graph mode steps one dependency level at a time and the scrub line is draggable.
 {
