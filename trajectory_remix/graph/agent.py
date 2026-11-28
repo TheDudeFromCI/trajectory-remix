@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import Field, create_model
 
-from . import comment_tasks
+from . import comment_tasks, metric_tasks, pass_tasks
 from .authoring_tools import READ_ONLY, TOOLS
 from .flow import SamplerRun
 from .models import DTO, GraphSource, JsonValue
@@ -23,15 +23,6 @@ class ListInput(DTO):
     query: dict[str, JsonValue] = Field(default_factory=dict)
     limit: int = Field(default=20, ge=1, le=100)
     offset: int = Field(default=0, ge=0)
-
-
-class Edit(Read):
-    expected_revision: int = Field(ge=1)
-    patch: dict[str, JsonValue]
-
-
-class EventEdit(Edit):
-    event_id: str
 
 
 class Guide(DTO):
@@ -77,8 +68,6 @@ TASKS = {
         GraphSource,
         "Create a detached graph draft; structural errors remain editable.",
     ),
-    "patch_graph": (Edit, "Apply an RFC 7396 source/metadata patch using source CAS."),
-    "patch_graph_event": (EventEdit, "Patch one event, including after dependencies, with CAS."),
     "export_graphs": (Export, "Start a real raw/compiled export job; inspect before downloading."),
     "generate_graphs": (
         SamplerRun,
@@ -107,6 +96,8 @@ TASKS = {
         "List completed artifact names and authenticated download paths; no binary dump.",
     ),
     **comment_tasks.TASKS,
+    **pass_tasks.TASKS,
+    **metric_tasks.TASKS,
 }
 
 AUTHORING_TASKS = {
@@ -178,6 +169,10 @@ class GraphAgent:
             return s.read(args.id) | dict(open_comments=s.comments.for_trajectory(args.id, "open"))
         if name in comment_tasks.TASKS:
             return comment_tasks.call(s.comments, name, args)
+        if name in pass_tasks.TASKS:
+            return pass_tasks.call(s, name, args)
+        if name in metric_tasks.TASKS:
+            return metric_tasks.call(s, name, args)
         if name in AUTHORING_TASKS:
             return s.commands.author(
                 args.id,
@@ -189,12 +184,6 @@ class GraphAgent:
             )
         if name == "create_graph":
             return result(s.commands.create(args.to_dict()))
-        if name == "patch_graph":
-            return result(s.commands.patch(args.id, args.patch, args.expected_revision))
-        if name == "patch_graph_event":
-            return result(
-                s.commands.patch_event(args.id, args.event_id, args.patch, args.expected_revision)
-            )
         if name == "export_graphs":
             job = s.artifacts.start_export(args.options, profile=args.profile)
             s.worker.kick(job)

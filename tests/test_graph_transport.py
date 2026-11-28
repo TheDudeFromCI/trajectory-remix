@@ -137,23 +137,18 @@ async def test_official_clients_share_graph_edits_and_origin_policy(tmp_path):
                         == "shared"
                     )
                     patch = await session.call_tool(
-                        "patch_graph_event",
+                        "update_event",
                         {
                             "id": ident,
                             "expected_revision": 1,
                             "event_id": "a",
-                            "patch": {"content": "updated"},
+                            "content": "updated",
                         },
                     )
                     assert not patch.is_error and patch.structured_content["revision"] == 2
                     conflict = await session.call_tool(
-                        "patch_graph_event",
-                        {
-                            "id": ident,
-                            "expected_revision": 1,
-                            "event_id": "a",
-                            "patch": {"content": "stale"},
-                        },
+                        "update_event",
+                        {"id": ident, "expected_revision": 1, "event_id": "a", "content": "stale"},
                     )
                     assert conflict.is_error
                 assert GraphStore(path).read(ident).source.events["a"].content == "updated"

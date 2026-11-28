@@ -124,7 +124,7 @@ All authenticated under `/api/v1`.
 | `POST /sampler/runs` | `{requests:[…], instructions:{…}}`. 202 with a durable run job. |
 | `POST /metrics/population` | `{query:{text?, stage?, split?, tool?}, population:"all"\|"accepted"}`. Streaming aggregation, with proposal coverage and [derived labels](#derived-labels). |
 | `GET /metrics/trajectories/{id}` | Definitions, observations, status, drift and original targets. |
-| `PUT /metrics/trajectories/{id}/{key}` | `{expected_revision, value, origin, profile_fingerprint?, compiler_version?}`. An explicit annotation. `origin` is `manual_annotation` or `export`; `assistant_annotation` is written only by an Assistant session. |
+| `PUT /metrics/trajectories/{id}/{key}` | `{expected_revision, value, origin, profile_fingerprint?, compiler_version?}`. An explicit annotation. `origin` is `manual_annotation` or `export`; `assistant_annotation` is written only by an Assistant session, and `agent_annotation` only by the MCP `set_graph_metric` tool. |
 | `DELETE /metrics/trajectories/{id}/{key}` | `{expected_revision}`. Removes a recorded observation so the metric reads as unavailable again. |
 | `POST /metrics/calculate-missing` | `{query:{…}}`. 202 with a bulk job. |
 

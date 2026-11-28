@@ -91,6 +91,9 @@ categories, labels and outcomes, but not measured values. Its values arrive with
 [proposed changes](DASHBOARD.md#review-the-assistants-proposed-changes) and are saved when you apply them, with the origin
 `assistant_annotation` (visible through the API), and you can change or clear them here like any other value.
 
+An agent connected over [MCP](MCP.md) can do the same directly with `view_graph_metrics` and `set_graph_metric`.
+Its values are checked against the same choices and saved straight away with the origin `agent_annotation`.
+
 ## Calculate what's missing
 
 **Calculate Missing Metrics** starts an explicit bulk job. It fills only values that are absent, using
