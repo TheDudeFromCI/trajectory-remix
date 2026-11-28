@@ -12,12 +12,12 @@ const folded = collapseNoops([ctl('noop'), ctl('noop'), {text: 'a'}, ctl('noop')
 assert.deepEqual(folded.map(t => t.count ?? t.text), [2, 'a', 1]);
 
 // Segments: header, framed blocks (incl. unclosed/streaming), text and controls.
-const parts = segmentWindow([ctl('ctx_begin'), ...text('{"slot":1}'), ctl('ctx_end'), ctl('msg_begin'), ...text('"Maya":Hi'), ctl('msg_end'),
+const parts = segmentWindow([ctl('ctx_begin'), ...text('{"purpose":"chatroom"}'), ctl('ctx_end'), ctl('msg_begin'), ...text('"Maya":Hi'), ctl('msg_end'),
   ...text('note'), ctl('tool_begin'), ...text('{"q":'), ctl('eos')]);
 assert.deepEqual(parts.map(p => p.type), ['header', 'msg', 'text', 'tool']);
 assert.equal(parts[3].open, true);
-assert.equal(parts[0].text, '{"slot":1}');
-assert.deepEqual(headerFields('{"slot":1,"purpose":"tool","reasoning_effort":null}'), [['slot', '1'], ['purpose', 'tool']]);
+assert.equal(parts[0].text, '{"purpose":"chatroom"}');
+assert.deepEqual(headerFields('{"purpose":"tool","reasoning_effort":null}'), [['purpose', 'tool']]);
 assert.deepEqual(headerFields('chatroom'), [['', 'chatroom']]);
 
 // Speakers from tokenized ("Name":) and graph (Name: ) forms.
@@ -70,7 +70,7 @@ console.log('Window renderers and Flow YAML: NOOP folding, segments, speakers, J
 window.happyDOM.abort();
 
 // A tool call shows its tool ID in both views, as compiled: "tool":arguments.
-const call = [ctl('ctx_begin'), ...text('{"slot":1,"purpose":"tool","reasoning_effort":null}'), ctl('ctx_end'),
+const call = [ctl('ctx_begin'), ...text('{"purpose":"tool","reasoning_effort":null}'), ctl('ctx_end'),
   ctl('tool_begin'), ...text('"chat":{"content":"Ack"}'), ctl('tool_end'), ctl('eos')];
 const shown = windowBody(call, {raw: false, purpose: 'tool', isAgent});
 assert.equal(shown.querySelector('.wt-tool-id').textContent, 'chat');

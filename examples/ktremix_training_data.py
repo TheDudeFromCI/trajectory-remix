@@ -23,7 +23,6 @@ CONTROL_NAMES = sorted(REQUIRED_CONTROLS)
 # task alphabet remains the requested 36 letters/digits; controls are never typed
 # into source content. No unknown token can silently discard required headers.
 FRAMING = list(string.punctuation + " \n") + [
-    '"slot"',
     '"purpose"',
     '"reasoning_effort"',
     '"document"',

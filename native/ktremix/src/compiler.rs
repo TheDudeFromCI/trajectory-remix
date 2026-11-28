@@ -494,15 +494,13 @@ impl Compiler {
         Token::control(self.controls[name], name, header)
     }
 
-    pub(crate) fn header(&self, window: &Window, slot: u32) -> Result<Vec<Token>> {
+    pub(crate) fn header(&self, window: &Window) -> Result<Vec<Token>> {
         #[derive(Serialize)]
         struct Header<'a> {
-            slot: u32,
             purpose: &'a str,
             reasoning_effort: Option<&'a str>,
         }
         let payload = serde_json::to_string(&Header {
-            slot,
             purpose: &window.purpose,
             reasoning_effort: window.reasoning_effort.as_deref(),
         })?;
@@ -834,8 +832,8 @@ impl<'a> Schedule<'a> {
         let window = &self.source.windows[&event.window];
         let opening = !runtime.live.contains_key(&event.window);
         let mut header = if opening {
-            let slot = runtime.open(&event.window, event.model(), self.writable(&event.window))?;
-            self.compiler.header(window, slot)?
+            runtime.open(&event.window, event.model(), self.writable(&event.window))?;
+            self.compiler.header(window)?
         } else {
             Vec::new()
         };

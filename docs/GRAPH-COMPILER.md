@@ -54,7 +54,7 @@ the source's `noop_loss_weight`, and all other framing inherits its event's supe
 
 | Piece | Tokens |
 | --- | --- |
-| Window header | CTX begin, compact JSON `{slot, purpose, reasoning_effort}`, CTX end |
+| Window header | CTX begin, compact JSON `{purpose, reasoning_effort}`, CTX end |
 | Tool call | tool-begin control, a JSON string tool ID, a literal colon (and tool-end / response-begin / response-end as the flags request) |
 | Chat | MSG begin, JSON string speaker, colon, content, MSG end |
 | Window reference | the window-ref control followed by **eight lowercase hex digits** of a u32, one ordinary token per digit |
