@@ -1,0 +1,31 @@
+/* Endpoints and roles render on their own tab; tokenizers and defaults on another. */
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Window} from 'happy-dom';
+const window = new Window(); globalThis.document = window.document;
+globalThis.localStorage = {getItem: () => null, setItem: () => {}};
+const {renderEndpointSettings, renderDefaultSettings} = await import('../trajectory_remix/static/project-settings.js');
+const ep = {url: 'http://x/v1', model: 'm', concurrency: 1, retries: 2, context_window_tokens: -1, max_output_tokens: -1};
+let draft = {endpoints: {alpha: {...ep}}, endpoint_roles: {draft: 'alpha'}, tokenizer_profiles: {}, split_ratios: {train: 1, development: 0, test: 0}, size_labels: []};
+const opts = {getSettings: () => draft, onChange: v => { draft = v; }};
+const endpoints = document.createElement('section'), defaults = document.createElement('section');
+document.body.append(endpoints, defaults);
+renderEndpointSettings(endpoints, draft, opts);
+renderDefaultSettings(defaults, draft, opts);
+const headings = root => [...root.querySelectorAll('h3, summary')].map(n => n.textContent);
+assert.ok(headings(endpoints).includes('Model endpoints') && headings(endpoints).includes('Endpoint roles'));
+assert.ok(!headings(endpoints).includes('Tokenizer profiles') && !headings(endpoints).includes('Project defaults'));
+assert.ok(headings(defaults).includes('Tokenizer profiles') && headings(defaults).includes('Project defaults'));
+assert.ok(!headings(defaults).includes('Model endpoints'));
+// Both tabs edit the same draft: adding an endpoint keeps a defaults edit.
+const agent = defaults.querySelector('[aria-label="Agent name"]'); agent.value = 'bot'; agent.dispatchEvent(new window.Event('input'));
+endpoints.querySelector('[aria-label="New endpoint ID"]').value = 'beta';
+[...endpoints.querySelectorAll('button')].find(b => b.textContent === 'Add endpoint').click();
+assert.equal(draft.agent_name, 'bot');
+assert.ok(draft.endpoints.beta);
+assert.ok([...endpoints.querySelectorAll('summary')].some(n => n.textContent === 'beta'));
+const html = readFileSync(new URL('../trajectory_remix/static/graph.html', import.meta.url), 'utf8');
+assert.match(html, /id="settings-tab-endpoints"[^>]*aria-selected="true">Endpoints</);
+assert.match(html, /id="settings-panel-endpoints"[^>]*><section id="endpoint-settings-editor">/);
+assert.match(html, /id="settings-panel-models"[^>]*hidden><section id="default-settings-editor">/);
+console.log('Endpoint settings tab: separate sections over a shared draft passed.');

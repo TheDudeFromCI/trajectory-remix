@@ -397,13 +397,15 @@
   <div class="dialog-head"><h2 id="settings-title">Project settings</h2><button class="ghost sm" data-close>Close</button></div>
   <div class="tabs settings-tabs">
     <div class="tab-list" role="tablist" aria-label="Settings sections">
-      <button role="tab" id="settings-tab-models" aria-controls="settings-panel-models" aria-selected="true">Models &amp; defaults</button>
+      <button role="tab" id="settings-tab-endpoints" aria-controls="settings-panel-endpoints" aria-selected="true">Endpoints</button>
+      <button role="tab" id="settings-tab-models" aria-controls="settings-panel-models" aria-selected="false">Tokenizers &amp; defaults</button>
       <button role="tab" id="settings-tab-tools" aria-controls="settings-panel-tools" aria-selected="false">Tools</button>
       <button role="tab" id="settings-tab-validation" aria-controls="settings-panel-validation" aria-selected="false">Validation</button>
       <button role="tab" id="settings-tab-storage" aria-controls="settings-panel-storage" aria-selected="false">Storage</button>
       <button role="tab" id="settings-tab-json" aria-controls="settings-panel-json" aria-selected="false">Advanced JSON</button>
     </div>
-    <div role="tabpanel" id="settings-panel-models" aria-labelledby="settings-tab-models" class="dialog-body"><section id="endpoint-settings-editor"></section></div>
+    <div role="tabpanel" id="settings-panel-endpoints" aria-labelledby="settings-tab-endpoints" class="dialog-body"><section id="endpoint-settings-editor"></section></div>
+    <div role="tabpanel" id="settings-panel-models" aria-labelledby="settings-tab-models" class="dialog-body" hidden><section id="default-settings-editor"></section></div>
     <div role="tabpanel" id="settings-panel-tools" aria-labelledby="settings-tab-tools" class="dialog-body" hidden><section id="tool-schema-editor"></section></div>
     <div role="tabpanel" id="settings-panel-validation" aria-labelledby="settings-tab-validation" class="dialog-body" hidden><section id="validation-settings-editor"></section></div>
     <div role="tabpanel" id="settings-panel-storage" aria-labelledby="settings-tab-storage" class="dialog-body" hidden>

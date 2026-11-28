@@ -9,6 +9,7 @@ python -m pytest -q tests/test_graph*.py tests/test_ktremix_format.py
 npm ci --prefix tests
 python tests/run_graph_frontend.py
 node tests/project_settings_frontend.mjs
+node tests/endpoint_tab_frontend.mjs
 node tests/compilation_settings_frontend.mjs
 node tests/tokenizer_store_frontend.mjs
 node tests/studio_ui_frontend.mjs

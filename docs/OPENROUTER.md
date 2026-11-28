@@ -52,7 +52,7 @@ cache discount and a 256k window.
    python -m trajectory_remix graph-studio --dataset project.sqlite
    ```
 
-2. In **Settings → Models & defaults**, add an endpoint `openrouter` with:
+2. In **Settings → Endpoints**, add an endpoint `openrouter` with:
 
    | Field | Value |
    | --- | --- |

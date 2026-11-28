@@ -100,13 +100,24 @@ function editor(container, initial, options) {
   return {current, write, status, error, report, input, select};
 }
 
+/** Gives a standalone render its own draft so re-renders keep unsaved edits. */
+function withDraft(render, container, initial, options) {
+  let draft = copy(initial); const notify = options.onChange;
+  return render(container, draft, {...options, getSettings: () => draft, onChange: value => { draft = copy(value); notify?.(copy(value)); }});
+}
+/** Endpoints and roles together, then tokenizers and defaults, in one container. */
 export function renderProjectSettings(container, initial, options = {}) {
-  if (!options.getSettings) {
-    let draft = copy(initial); const notify = options.onChange;
-    return renderProjectSettings(container, draft, {...options, getSettings: () => draft, onChange: value => { draft = copy(value); notify?.(copy(value)); }});
-  }
-  const e = editor(container, initial, options), {current, write, input, select, error, report, status} = e;
-  const render = notice => renderProjectSettings(container, current(), {...options, notice});
+  if (!options.getSettings) return withDraft(renderProjectSettings, container, initial, options);
+  const endpoints = node('div'), defaults = node('div');
+  container.replaceChildren(endpoints, defaults);
+  renderEndpointSettings(endpoints, initial, options);
+  renderDefaultSettings(defaults, initial, options);
+}
+/** The Endpoints tab: model endpoint cards and the role each one serves. */
+export function renderEndpointSettings(container, initial, options = {}) {
+  if (!options.getSettings) return withDraft(renderEndpointSettings, container, initial, options);
+  const {current, write, input, select, error, report, status} = editor(container, initial, options);
+  const render = notice => renderEndpointSettings(container, current(), {...options, notice});
   heading(container, 'Model endpoints', 'Add an OpenAI-compatible base URL and model, then assign its role. Settings affect future jobs; existing jobs retain their frozen configuration.');
   const endpoints = node('div', undefined, 'settings-cards'); container.append(endpoints);
   for (const [id, endpoint] of Object.entries(current().endpoints || {})) {
@@ -172,7 +183,14 @@ export function renderProjectSettings(container, initial, options = {}) {
       write(d => { d.endpoint_roles ||= {}; if (value) d.endpoint_roles[role] = value; else delete d.endpoint_roles[role]; });
     })));
   }
-  container.append(roles);
+  container.append(roles, status);
+  report(options.notice || 'Changes remain in this settings draft until Save settings.');
+}
+/** Tokenizer profiles and project-wide defaults. */
+export function renderDefaultSettings(container, initial, options = {}) {
+  if (!options.getSettings) return withDraft(renderDefaultSettings, container, initial, options);
+  const {current, write, input, select, error, report, status} = editor(container, initial, options);
+  const render = notice => renderDefaultSettings(container, current(), {...options, notice});
   const profiles = node('details', undefined, 'settings-subsection'); profiles.append(node('summary', 'Tokenizer profiles'));
   profiles.append(node('p', 'Import a tokenizer JSON file, then map every required control to a dedicated special token already in that tokenizer. No vocabulary entries are added. Graph authoring does not need a tokenizer.', 'settings-help'));
   for (const [id, profile] of Object.entries(current().tokenizer_profiles || {})) {

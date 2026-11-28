@@ -74,7 +74,7 @@ own guide: [Sampler Matrix](SAMPLER-WORKBENCH.md).
 
 ## Set up and generate
 
-1. **Add a model endpoint.** Click **Settings**. On **Models & defaults**, enter an
+1. **Add a model endpoint.** Click **Settings**. On **Endpoints**, enter an
    endpoint ID and click **Add endpoint**, then fill in the base URL, the exact model
    name, a concurrent-request limit and a retry count. Assign the *Draft* role, and optionally *Assembly*, *Fast Review* and *Critical Review*. One
    endpoint can serve every role. Details,
@@ -388,7 +388,7 @@ the prompts and the models:
 4. **Save review settings.** The next run uses the new prompts; runs already started keep theirs.
 
 To use a different model for a stage, assign the **Draft** or **Assembly** role to another
-endpoint in **Settings → Models & defaults**.
+endpoint in **Settings → Endpoints**.
 
 ### Import and export
 

@@ -115,7 +115,7 @@ Qwen3-family hybrid models, `{"chat_template_kwargs": {"enable_thinking": false}
 
 ### Set up and run
 
-1. **Add an endpoint** in **Settings → Models & defaults**:
+1. **Add an endpoint** in **Settings → Endpoints**:
 
    | Field | Value |
    | --- | --- |
