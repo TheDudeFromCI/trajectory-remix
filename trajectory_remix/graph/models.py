@@ -550,6 +550,11 @@ class ProjectSettings(DTO):
     log_cache_mib: Annotated[int, Field(ge=0)] | None = 1024
     # Chance that each tool outside a tool_schema event's chosen tools is listed anyway (0 = never).
     tool_schema_extra_chance: Annotated[float, Field(ge=0, le=1)] = 0.5
+    # Physical window slots compiled trajectories run against, including the Available reserve.
+    # A trajectory with more windows open at once fails to compile.
+    physical_slots: Annotated[int, Field(ge=2, le=257)] = 9
+    # Write each window's physical slot into its compiled header JSON.
+    header_slot: bool = False
     disabled_warnings: list[Identifier] = Field(default_factory=list)
     # Name shown for the agent in chat windows and comments; the stored speaker stays "agent".
     agent_name: Annotated[str, Field(min_length=1, max_length=64, pattern=r"^\S(.*\S)?$")] = "agent"

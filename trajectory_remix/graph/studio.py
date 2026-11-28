@@ -127,7 +127,7 @@ class Studio:
         )
 
     def preview(
-        self, ident, revision, profile, *, active_limit=8, seed=0, max_frames=1000, source=None
+        self, ident, revision, profile, *, active_limit=None, seed=0, max_frames=1000, source=None
     ):
         from .compiler import VERSION, GraphCompiler
 

@@ -248,6 +248,7 @@ class ArtifactService:
                 seed=compiler.seed,
                 settings=settings,
                 max_rows=compiler.max_rows,
+                header_slot=compiler.header_slot,
             )
         dataset = str(uuid.uuid4())
         with (self.root / ".registry.lock").open("a") as registry:
@@ -289,6 +290,7 @@ class ArtifactService:
                             compiler=VERSION,
                             seed=compiler.seed,
                             active_window_limit=compiler.active_limit,
+                            header_slot=compiler.header_slot,
                             profile_sha256=compiler.profile.fingerprint,
                             export={"split": split, **asdict(options)},
                             tokenizer={

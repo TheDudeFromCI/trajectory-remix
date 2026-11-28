@@ -525,8 +525,8 @@ impl Compiler {
                     opening_used = true;
                     let name = format!("corpus-{document}-{}", track.next);
                     track.next += 1;
-                    runtime.open(&name, true, true)?;
-                    let header = self.header(&spec)?.into();
+                    let slot = runtime.open(&name, true, true)?;
+                    let header = self.header(&spec, slot)?.into();
                     let tokens = track.sections.pop_front().unwrap().into_iter();
                     track.body = Some((name, header, tokens));
                 }

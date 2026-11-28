@@ -151,7 +151,7 @@ def test_collision_and_capacity_errors():
     with pytest.raises(CompileError, match="unordered_window_writers"):
         GraphCompiler(profile()).compile(s)
     s = source({"a": event("external_text", "a"), "b": event("external_text", "b")})
-    with pytest.raises(CompileError, match="capacity"):
+    with pytest.raises(CompileError, match="physical slots"):
         GraphCompiler(profile(), active_limit=1).compile(s)
 
 
