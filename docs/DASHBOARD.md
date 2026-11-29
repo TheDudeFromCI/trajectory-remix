@@ -490,6 +490,11 @@ events arrive, and unlocks when the work ends.
   theirs**). **Save with these choices** saves once, keeping everything else from both
   saves, and Undo reverts it like any other edit.
 - You can still discard your edits instead with **More → Reload saved source**.
+- **Force save (settings only).** If Project Settings or Review Settings can't be merged
+  and there's no list of values to choose from (or the resolved save clashes again), you
+  are asked whether to force save. Confirming replaces the saved settings with yours,
+  including any changes made elsewhere since you opened them. Cancel keeps your edits
+  unsaved.
 - **Detaching** a trajectory from its pipeline is permanent. That pipeline stops
   updating it, and no review verdict is invented.
 

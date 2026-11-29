@@ -264,13 +264,17 @@ class GraphStore:
         *,
         rebase: bool = False,
         resolutions: dict | None = None,
+        force: bool = False,
     ):
         """Store new settings. With `rebase`, a save edited from an older revision is merged onto
-        the latest one when the changes don't overlap, or as `resolutions` says (see merge.py)."""
+        the latest one when the changes don't overlap, or as `resolutions` says (see merge.py).
+        With `force`, the given settings replace the latest ones whatever revision they came from."""
         settings = ProjectSettings.model_validate(settings)
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             old = self._settings_head(db)  # Full settings are only needed to merge.
+            if force:
+                expected_revision = old.revision
             if rebase and self._stale(expected_revision, old):
                 old = self._settings(db)
                 settings = self._rebase(
