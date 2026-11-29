@@ -15,7 +15,7 @@ def operations(fake):
 
 
 def logs(gen, job):
-    return " ".join(item["text"] for item in gen.jobs.logs(job)["items"])
+    return " ".join(item["text"] for item in gen.jobs.logs(job, limit=1000)["items"])
 
 
 async def to_barrier(tmp_path, count=4, barriers=None):
