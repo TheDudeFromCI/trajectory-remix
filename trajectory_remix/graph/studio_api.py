@@ -49,6 +49,8 @@ class SettingsEdit(DTO):
     expected_revision: int = Field(ge=1)
     settings: ProjectSettings
     resolutions: list[Resolution] = Field(default_factory=list, max_length=10_000)
+    # Overwrite the latest settings with these, skipping the revision check and merge.
+    force: bool = False
 
 
 class Delete(DTO):
@@ -319,7 +321,7 @@ def create_studio_app(
     def settings_update(body: SettingsEdit):
         resolutions = {tuple(r.path): r.keep for r in body.resolutions}
         return JSONResponse(
-            studio.update_settings(body.settings, body.expected_revision, resolutions)
+            studio.update_settings(body.settings, body.expected_revision, resolutions, body.force)
         )
 
     @router.get("/settings/default-review-checklists")

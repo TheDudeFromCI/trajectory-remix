@@ -25,6 +25,7 @@ import {WindowsPanel} from './windows-panel.js';
 import {bindViewTabs, currentView, showView} from './views.js';
 import {byId} from './panel-popout.js';
 import {ConflictResolver} from './conflict-resolver.js';
+import {forceSaveQuestion, saveSettingsDraft} from './settings-save.js';
 import {icon, jobProgress, KIND_TONES, kindName, pastel, progressBar, reconcile, setAttr, setText, shortId, stageInfo, tag, toggleClass} from './ui-kit.js';
 import {parkSettings, restoreSettings} from './tokenizer-store.js';
 /* Graph studio transport and controller. Project operations use REST exclusively. */
@@ -778,20 +779,20 @@ export class StudioUI {
     const mib = value => (value / 1048576).toFixed(value >= 1048576 ? 1 : 2) + ' MiB';
     $('log-usage').replaceChildren(stat(String(usage.entries), 'Retained log lines'), stat(mib(usage.bytes || 0), 'Used'), stat(usage.cap_mib === null || usage.cap_mib === undefined ? 'Unlimited' : usage.cap_mib + ' MiB', 'Cache limit'));
   }
-  /** PUT the settings draft; when it clashes with a newer save, let the user choose mine or theirs and retry. */
-  async putSettings() {
+  /** PUT the settings draft; on a clash, resolve it (mine or theirs) or offer a force save. */
+  putSettings() {
     const body = {settings: restoreSettings(JSON.parse($('settings-json').value)), expected_revision: this.settingsDraftRevision ?? this.settingsRecord.revision};
-    try { return await api('/settings', 'PUT', body); } catch (error) {
-      const conflicts = error.data?.conflicts;
-      if (!Array.isArray(conflicts) || !conflicts.length) throw error;
-      const resolutions = await this.conflictResolver.open(conflicts);
-      if (!resolutions) throw new Error('Not saved: settings changed elsewhere and the conflict was not resolved.');
-      return api('/settings', 'PUT', {...body, resolutions});
-    }
+    return saveSettingsDraft(body, {api, resolve: conflicts => this.conflictResolver.open(conflicts), confirmForce: detail => confirm(forceSaveQuestion(detail))});
   }
   async saveSettings(dialog) {
+    const sent = $('settings-json').value;
     await this.putSettings();
-    await this.loadSettings(); await this.refreshSelected(); this.preview.invalidate(); this.schedulePreview(); if (dialog) $(dialog).close(); message('Project settings saved. New runs use these settings; existing runs retain their frozen configuration.');
+    await this.loadSettings(); await this.refreshSelected(); this.preview.invalidate(); this.schedulePreview();
+    // The draft now builds on this save, so the next save isn't mistaken for a stale one.
+    this.settingsDraftRevision = this.settingsRecord.revision;
+    const saved = json(parkSettings(this.settings));
+    if (JSON.stringify(stable(JSON.parse(sent))) !== JSON.stringify(stable(JSON.parse(saved)))) { $('settings-json').value = saved; this.renderSettingsForms(); }
+    if (dialog) $(dialog).close(); message('Project settings saved. New runs use these settings; existing runs retain their frozen configuration.');
   }
   async openReview() {
     // Keep unsaved review-settings edits when returning to the tab; otherwise show the saved settings.
