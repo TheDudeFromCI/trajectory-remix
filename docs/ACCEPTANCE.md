@@ -191,10 +191,10 @@ has passed until you supply actual user-machine results and acceptance decisions
 ## Remaining scope and merge hygiene
 
 Friendly controls now cover entries inside existing groups (including families,
-behaviors, variants, event tags), plus simple conditional/forced rules. **New
-top-level dimension groups and decision axes, arbitrary nested/multi-condition
-rule editing and cross-group spreadsheet paste do not have dedicated friendly
-controls.** They remain Advanced JSON work. This is unfinished convenience scope,
+behaviors, variants, event tags), every entry and rule field (nested and
+multi-condition included) and the sampler settings, with no JSON editing in the
+Sampler tab. **New top-level dimension groups and decision axes and cross-group
+spreadsheet paste do not have dedicated controls.** This is unfinished convenience scope,
 not evidence of an implemented arbitrary visual rule editor. Custom constraint
 satisfiability is still the supplied sampler's responsibility; its original
 unmatched `request_approval` condition is preserved unchanged.

@@ -22,29 +22,36 @@ workflow guide. The sampler itself and the linked metrics are described in
    **without changing weights or saving anything**. Fields you leave unpinned are sampled as usual, given the
    pins. Pins that contradict each other under the matrix's rules are refused with the reason, as on a
    trajectory's [Metrics tab](METRICS.md#how-set-values-are-kept).
-4. **Inspect a choice.** Click it to see its constraints and the rules that reference it. Expand its linked
+4. **Inspect and edit a choice.** Click it to see its constraints and the rules that reference it. Its fields
+   are an ordinary form: text boxes, numbers and lists with **+ Add item**, nested groups (such as
+   `requires` or `forced_dimensions`) and **Add field** for custom fields, where you pick a name and a type
+   (text, number, yes/no, list or group). Field names and choice IDs autocomplete. **Rename entry** changes a
+   choice's ID; rules and pins that mention the old ID aren't rewritten, so fix them before saving. Expand its linked
    metric to edit the label, units, target description and absolute and relative **tolerance bands**. Both
    bands go together, and clearing both leaves tolerance unspecified.
 5. **Add or remove entries and rules.** *Add or remove entries* copies a choice to a new ID or removes it
    after confirmation. Copying a family prefixes its child behavior IDs. *Add or remove rules* offers simple
    condition, value and target controls for a single-condition multiplier or forced dimension.
-6. **Use Advanced JSON** for anything else, such as multi-condition rules or custom fields. **Apply JSON to
-   project draft** replaces only the current group and doesn't save. Apply it before leaving the group.
+6. **Edit rules and sampler settings.** Click a rule card to edit its fields: add another condition under
+   **When** for a multi-condition rule, or change the target, multiplier or forced value. The card text
+   updates as you type. **Advanced → Sampler settings** shows the global settings (tag caps, selection
+   order, joint balancing) as the same kind of form.
 7. **Save project changes.** The whole matrix and metric customizations are saved with a settings revision
    check. Dangling references block saving and keep your draft, and pins and references are never silently
-   rewritten. After a revision conflict, copy the group JSON, reload the latest settings and reapply.
+   rewritten. After a revision conflict, note your edits, reload the latest settings and reapply.
 
 ## Preview a proposal
 
 Expand **Proposal preview** **after saving**, because the preview samples the *saved* matrix, not the browser
 draft. Set a fixed integer seed and optional pins (one field per category, including **Decision / Axis**, which
-has no table of its own), then sample one proposal. You'll see its payload and matrix
+has no table of its own), then sample one proposal. You'll see it as labeled fields, with its payload and matrix
 digests and the settings revision it used. The preview creates an immutable proposal snapshot and doesn't start
 generation, and existing runs keep their frozen inputs.
 
-When you're happy, generate from here ([Event generation](GRAPH-GENERATION.md#run-a-generation)).
+When you're happy, generate from here ([Event generation](GRAPH-GENERATION.md#run-a-generation)). **Run
+instructions** lets you add optional named values that are frozen with each attempt; most runs leave it empty.
 
-![Shared rule inspection and advanced editing](images/sampler-workbench/rules.png)
+![Editing a shared rule's conditions](images/sampler-workbench/rules.png)
 
 ## Reading the numbers
 
@@ -62,10 +69,10 @@ The workbench keeps things simple on purpose:
 
 - Repeated edits are scoped to checked choices in one group. There is no cross-group bulk rewrite or
   spreadsheet paste.
-- Nested constraints use JSON with shared backend validation rather than a second visual rule language. Editing
-  JSON replaces the group, so omitted fields are removed deliberately.
-- New top-level dimension groups, decision axes and arbitrary nested eligibility rules are advanced JSON work.
-  There is no automatic reference repair.
+- Nested constraints are edited field by field, with no separate visual rule language. The shared backend
+  validates everything on save.
+- There are no controls for new top-level dimension groups or decision axes, and no automatic reference
+  repair after a rename or removal.
 - Narrow screens stack navigation above details and scroll the dense table sideways. Desktop is the primary
   surface.
 

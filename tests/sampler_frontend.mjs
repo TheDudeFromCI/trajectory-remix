@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 const require = createRequire(import.meta.url);
 const {chromium} = require('playwright'); // Optional external browser tooling; no runtime dependency.
 const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', headless:true, args:['--no-sandbox']});
+const samplerDirty = page => page.evaluate(()=>samplerWorkbench.dirty());
 try {
   const page = await browser.newPage({viewport:{width:1440,height:1100}}), errors=[], paths=[];
   page.on('pageerror', e=>errors.push(e.message));
@@ -36,9 +37,19 @@ try {
   await page.locator('.sw-table input[type=checkbox]').nth(2).check();
   await page.getByLabel('Repeated edit value').fill('3.5'); await page.getByRole('button',{name:'Set selected',exact:true}).click();
   const draft=await state(); assert.equal(draft.matrix.dimensions.user_tone[0].weight,3.5); assert.equal(draft.matrix.dimensions.user_tone[1].weight,3.5);
-  await page.getByText('Advanced JSON · rules, constraints & custom fields',{exact:true}).click();
-  const entries=draft.matrix.dimensions.user_tone; entries[0].custom_fixture={keep:['unknown','nested']};
-  await page.getByLabel('Group JSON').fill(JSON.stringify(entries)); await page.getByRole('button',{name:'Apply JSON to project draft',exact:true}).click();
+  // Custom nested fields are built with form controls in the inspector, not JSON.
+  const who=draft.matrix.dimensions.user_tone[0].id.replaceAll('_',' '), nested=`${who} · custom fixture`;
+  await page.getByLabel(`New field name in ${who}`,{exact:true}).fill('custom_fixture');
+  await page.getByLabel(`New field type in ${who}`,{exact:true}).selectOption('group');
+  await page.getByRole('button',{name:`Add field to ${who}`,exact:true}).click();
+  await page.getByLabel(`New field name in ${nested}`,{exact:true}).fill('keep');
+  await page.getByLabel(`New field type in ${nested}`,{exact:true}).selectOption('list');
+  await page.getByRole('button',{name:`Add field to ${nested}`,exact:true}).click();
+  for (const value of ['unknown','nested']) {
+    await page.getByRole('button',{name:`Add item to ${nested} · keep`,exact:true}).click();
+    await page.getByLabel(`${nested} · keep · ${value==='unknown'?1:2}`,{exact:true}).fill(value);
+  }
+  assert.equal(await page.locator('#sampler-workbench textarea').count(),0,'no JSON editors remain');
   await page.getByText('Linked metric · user_tone · annotation',{exact:true}).click();
   await page.getByLabel('user_tone absolute tolerance',{exact:true}).fill('0.25');
   await page.getByLabel('user_tone relative tolerance',{exact:true}).fill('0.05');
@@ -72,14 +83,34 @@ try {
   await page.locator('#sampler-save').click(); await page.waitForFunction(()=>!samplerWorkbench.dirty()&&!samplerWorkbench.saving);
   assert.equal((await state()).matrix.conditional_weights.length,ruleCount);
   await page.locator('.sw-nav-row').filter({hasText:'user tone'}).first().click();
-  // Invalid group constraints are rejected and the entire project draft survives.
-  await page.getByText('Advanced JSON · rules, constraints & custom fields',{exact:true}).click();
-  const invalid=(await state()).matrix.dimensions.user_tone; invalid[1].id=invalid[0].id;
-  await page.getByLabel('Group JSON').fill(JSON.stringify(invalid)); await page.getByRole('button',{name:'Apply JSON to project draft',exact:true}).click();
+  // Invalid group settings (no positive weight left) are rejected and the entire project draft survives.
+  await page.getByLabel('Select all choices',{exact:true}).check();
+  await page.getByLabel('Repeated edit value').fill('0'); await page.getByRole('button',{name:'Set selected',exact:true}).click();
   await page.locator('#sampler-save').click(); await page.waitForFunction(()=>document.getElementById('sampler-message').textContent.includes('Save rejected'));
-  assert.equal((await state()).matrix.dimensions.user_tone[1].id,invalid[0].id);
+  assert.ok((await page.locator('#sampler-message').textContent()).includes('positive weight'));
+  assert.equal((await state()).matrix.dimensions.user_tone[1].weight,0);
   page.once('dialog',d=>d.accept()); await page.locator('#sampler-reload').click(); await page.waitForFunction(()=>!samplerWorkbench.dirty());
   assert.equal((await state()).matrix.dimensions.user_tone[0].weight,3.5);
+  await page.getByLabel('Select all choices',{exact:true}).uncheck();
+  // Renaming an entry is a form action; duplicate or malformed IDs are refused before saving.
+  const renamed=(await state()).matrix.dimensions.user_tone[1].id;
+  await page.locator('.sw-table .sw-choice').nth(1).click();
+  await page.getByLabel('Entry ID',{exact:true}).fill((await state()).matrix.dimensions.user_tone[0].id);
+  await page.getByRole('button',{name:'Rename entry',exact:true}).click();
+  assert.ok((await page.locator('#sampler-message').textContent()).includes('unique lowercase ID'));
+  await page.getByLabel('Entry ID',{exact:true}).fill('renamed_fixture'); await page.getByRole('button',{name:'Rename entry',exact:true}).click();
+  assert.equal((await state()).matrix.dimensions.user_tone[1].id,'renamed_fixture');
+  await page.getByLabel('Entry ID',{exact:true}).fill(renamed); await page.getByRole('button',{name:'Rename entry',exact:true}).click();
+  assert.equal(await samplerDirty(page),false);
+  // Global sampler settings are plain fields; a bad number blocks saving until fixed.
+  await page.locator('.sw-nav-row').filter({hasText:'Sampler settings'}).click();
+  const cap=page.getByLabel('Sampler settings · max extra event tags',{exact:true});
+  await cap.fill(''); assert.equal(await samplerDirty(page),true); await page.locator('#sampler-save').click();
+  assert.ok((await page.locator('#sampler-message').textContent()).includes('Resolve invalid numeric'));
+  await cap.fill('4'); assert.equal((await state()).matrix.sampler.max_extra_event_tags,4);
+  assert.equal(await page.getByLabel('Sampler settings · joint balancing · axes · 1',{exact:true}).inputValue(),'focus.family');
+  await cap.fill('3'); assert.equal(await samplerDirty(page),false);
+  await page.locator('.sw-nav-row').filter({hasText:'user tone'}).first().click();
   // Invalid numeric text survives group navigation and blocks saving.
   await page.locator('.sw-table input[type=number]').first().fill('-2');
   await page.locator('.sw-nav-row').filter({hasText:'Competency families'}).click();
@@ -92,15 +123,17 @@ try {
   await page.locator('.sw-preview > summary').click(); await page.getByLabel('Pin domain',{exact:true}).selectOption('software_engineering');
   await page.locator('#sampler-seed').fill('137'); // seed 0 is random, so pin one for the determinism check
   await page.locator('#sampler-preview').click(); await page.waitForFunction(()=>document.getElementById('sampler-proposal').textContent.length>10);
-  const first=JSON.parse(await page.locator('#sampler-proposal').textContent());
+  const preview=()=>page.evaluate(()=>structuredClone(samplerWorkbench.lastPreview));
+  const first=await preview();
+  assert.ok((await page.locator('#sampler-proposal').textContent()).includes('software_engineering')); assert.ok(!(await page.locator('#sampler-proposal').textContent()).includes('{'));
   await page.locator('#sampler-preview').click(); await page.waitForFunction(()=>!document.getElementById('sampler-preview').disabled);
-  const second=JSON.parse(await page.locator('#sampler-proposal').textContent());
+  const second=await preview();
   assert.equal(first.payload_digest,second.payload_digest); assert.equal(second.proposal.metrics.sampling.domain,'software_engineering');
   assert.equal((await state()).matrix.dimensions.user_tone[0].weight,3.5);
   // Any category pins, not only the supplied sampler's overrides: stakes, behaviors and decision choices.
   await page.getByLabel('Pin stakes',{exact:true}).selectOption('high');
   await page.locator('#sampler-preview').click(); await page.waitForFunction(()=>!document.getElementById('sampler-preview').disabled);
-  const staked=JSON.parse(await page.locator('#sampler-proposal').textContent());
+  const staked=await preview();
   assert.equal(staked.proposal.metrics.sampling.stakes,'high'); assert.equal(staked.proposal.sampling_provenance.pinned.stakes,'high');
   await page.getByLabel('Pin stakes',{exact:true}).selectOption('');
   assert.ok(await page.getByLabel('Pin focus.behavior',{exact:true}).count(), 'behaviors have a pin field');
@@ -150,17 +183,34 @@ try {
   await page.locator('#sampler-preview').click();
   assert.deepEqual((await previewRequest).postDataJSON().overrides,{complexity:'expert'});
   await page.waitForFunction(()=>document.getElementById('sampler-proposal').textContent.length>10);
-  assert.equal(JSON.parse(await page.locator('#sampler-proposal').textContent()).proposal.metrics.sampling.complexity,'expert');
+  assert.equal((await preview()).proposal.metrics.sampling.complexity,'expert');
+  // Run instructions are named fields sent with the generation request.
+  await page.getByText('Run instructions',{exact:true}).click();
+  await page.getByLabel('New field name in Run instructions',{exact:true}).fill('note');
+  await page.getByRole('button',{name:'Add field to Run instructions',exact:true}).click();
+  await page.getByLabel('Run instructions · note',{exact:true}).fill('browser fixture');
+  const runRequest = page.waitForRequest(r=>r.url().endsWith('/generation/runs')&&r.method()==='POST');
+  await page.locator('#sampler-generate').click();
+  assert.deepEqual((await runRequest).postDataJSON().instructions,{note:'browser fixture'});
+  await page.getByText('Run instructions',{exact:true}).click();
   await pin('medium').click(); await page.locator('.sw-preview > summary').click();
   if (process.env.UPDATE_SCREENSHOTS) await fs.mkdir(new URL('../docs/images/sampler-workbench/',import.meta.url),{recursive:true});
   await page.locator('#sampler-workbench').evaluate(n=>n.scrollTop=0); await page.locator('#sampler-nav').evaluate(n=>n.scrollTop=0);
   if (process.env.UPDATE_SCREENSHOTS) await page.screenshot({path:new URL('../docs/images/sampler-workbench/desktop.png',import.meta.url).pathname,fullPage:true});
   await page.locator('#sampler-filter').selectOption('Rules'); await page.locator('.sw-nav-row').filter({hasText:'Hard implications'}).click();
-  await page.getByText('Advanced JSON · rules, constraints & custom fields',{exact:true}).click();
+  // Multi-condition rules: add a second condition to a rule with form fields, then save it.
+  await page.locator('.sw-rule-cards button').first().click();
+  await page.getByLabel('New field name in Rule 1 · when',{exact:true}).fill('stakes');
+  await page.getByRole('button',{name:'Add field to Rule 1 · when',exact:true}).click();
+  await page.getByRole('button',{name:'Add item to Rule 1 · when · stakes',exact:true}).click();
+  await page.getByLabel('Rule 1 · when · stakes · 1',{exact:true}).fill('high');
+  assert.ok((await page.locator('.sw-rule-cards button').first().textContent()).includes('stakes = high'));
+  await page.locator('#sampler-save').click(); await page.waitForFunction(()=>!samplerWorkbench.dirty()&&!samplerWorkbench.saving);
+  assert.deepEqual((await state()).matrix.hard_implications[0].when.stakes,['high']);
   await page.locator('#sampler-workbench').evaluate(n=>n.scrollTop=0); await page.locator('#sampler-nav').evaluate(n=>n.scrollTop=0);
   if (process.env.UPDATE_SCREENSHOTS) await page.screenshot({path:new URL('../docs/images/sampler-workbench/rules.png',import.meta.url).pathname,fullPage:true});
   await page.setViewportSize({width:600,height:900});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]); assert.equal(paths.some(p=>/compile|tokeniz|preview$/.test(p)),false);
-  console.log('Sampler browser checks passed: search/filter, keyboard focus, repeated edits, persistence, unknown fields, tolerance, invalid constraints, revision conflict, fixed seed, pins, run isolation and narrow layout.');
+  console.log('Sampler browser checks passed: search/filter, keyboard focus, repeated edits, persistence, form-built custom fields, renames, sampler settings, multi-condition rules, run instructions, tolerance, invalid constraints, revision conflict, fixed seed, pins, run isolation and narrow layout.');
 } finally { await browser.close(); }

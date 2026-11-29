@@ -1,6 +1,7 @@
 /* UI B: project draft editor over the shared sampler/registry REST API. */
 import {withSaveFeedback} from './save-feedback.js';
 import {loadRunInputs, persistInput, resolveSeed} from './run-inputs.js';
+import {valueForm, valueView} from './value-form.js';
 const $ = id => document.getElementById(id);
 const clone = value => structuredClone(value);
 const pretty = value => JSON.stringify(value, null, 2);
@@ -14,8 +15,12 @@ const input = (name, value, change, type = 'text') => {
 const field = (name, control) => { const n = el('label', name); n.append(control); return n; };
 async function request(path, method = 'GET', body) {
   const r = await fetch('/api/v1' + path, {method, headers: {'Content-Type': 'application/json', 'X-Remix-Token': document.querySelector('meta[name=remix-token]').content}, ...(body === undefined ? {} : {body: JSON.stringify(body)})});
-  const data = await r.json(); if (!r.ok) throw new Error(data.message || pretty(data.detail || data)); return data;
+  const data = await r.json(); if (!r.ok) throw new Error(data.message || problem(data.detail ?? data)); return data;
 }
+/** A readable error line from a backend detail: validation lists become "field: message". */
+const problem = detail => typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map(d => [d.loc?.join(' / '), d.msg].filter(Boolean).join(': ')).join('; ') : detail?.message || 'Request rejected.';
+/** One line per rule: "When a = x or y → target × factor" or "… → force a = b". */
+const ruleText = rule => `When ${Object.entries(rule.when || {}).map(([k, v]) => `${label(k)} = ${Array.isArray(v) ? v.join(' or ') : v}`).join('; ')} → ${rule.target ? `${rule.target} × ${rule.factor}` : 'force ' + Object.entries(rule.force || {}).map(([k, v]) => `${label(k)} = ${v}`).join('; ')}`;
 export function groups(matrix, definitions) {
   return [
     {id: 'focus.family', section: 'Focus', title: 'Competency families', items: matrix.competencies},
@@ -47,7 +52,7 @@ export class SamplerWorkbench {
     this.root.innerHTML = `<header class="sw-heading"><h1>Sampler matrix <span class="info" tabindex="0" data-tip="The weights and rules that decide what each generated trajectory is about. Changes apply to future runs; existing runs keep their frozen matrix, targets and instructions."></span></h1><div class="sw-save"><span id="sampler-dirty"></span><button id="sampler-reload" class="ghost sm">Reload saved</button><button id="sampler-reset" class="sm">Discard draft</button><button id="sampler-save" class="primary sm">Save project changes</button></div></header>
     <div id="sampler-message" role="status" aria-live="polite"></div>
     <div class="sw-layout"><aside class="sw-navigation"><div class="sw-nav-tools"><input id="sampler-search" type="search" aria-label="Find a dimension or entry" placeholder="Find a dimension or entry"><select id="sampler-filter" aria-label="Show groups"><option value="">All groups</option><option>Focus</option><option>Behaviors</option><option>Decisions</option><option>Dimensions</option><option>Events</option><option>Rules</option><option>Metrics</option><option>Advanced</option><option value="changed">Changed groups</option></select><span id="sampler-count"></span></div><nav id="sampler-nav" aria-label="Matrix groups"></nav></aside>
-    <div class="sw-main"><section id="sampler-detail"></section><details class="sw-preview"><summary>Proposal preview &amp; generation <span>Fixed seed · saved project · per-run pins</span></summary><p>Sample one proposal from the saved matrix to see what a run would ask for. Pins force a choice for previews and generation without editing weights. Previews make no model or compiler calls.</p><div class="sw-preview-controls"><label>Seed<input id="sampler-seed" type="number" step="1" value="0" title="0 picks a random seed"></label><button id="sampler-preview">Sample one proposal</button></div><div id="sampler-pins" class="sw-pins"></div><p id="sampler-preview-status" role="status"></p><pre id="sampler-proposal"></pre><hr><h3>Generate with these pins</h3><div class="sw-generate"><label>Attempts<input id="sampler-attempts" type="number" min="1" max="1000" step="1" value="1"></label><button id="sampler-generate" class="primary">Start generation</button></div><details class="collapsible"><summary>Advanced Flow instructions</summary><div class="collapsible-body"><label>Run instructions JSON<textarea id="sampler-instructions">{}</textarea></label></div></details><p id="sampler-run-status" role="status" class="small muted"></p></details></div></div>`;
+    <div class="sw-main"><section id="sampler-detail"></section><details class="sw-preview"><summary>Proposal preview &amp; generation <span>Fixed seed · saved project · per-run pins</span></summary><p>Sample one proposal from the saved matrix to see what a run would ask for. Pins force a choice for previews and generation without editing weights. Previews make no model or compiler calls.</p><div class="sw-preview-controls"><label>Seed<input id="sampler-seed" type="number" step="1" value="0" title="0 picks a random seed"></label><button id="sampler-preview">Sample one proposal</button></div><div id="sampler-pins" class="sw-pins"></div><p id="sampler-preview-status" role="status"></p><div id="sampler-proposal" class="sw-proposal"></div><hr><h3>Generate with these pins</h3><div class="sw-generate"><label>Attempts<input id="sampler-attempts" type="number" min="1" max="1000" step="1" value="1"></label><button id="sampler-generate" class="primary">Start generation</button></div><details class="collapsible"><summary>Run instructions</summary><div class="collapsible-body"><p class="small muted">Optional named values frozen with each attempt's inputs. Leave empty for a normal run.</p><div id="sampler-instructions"></div></div></details><p id="sampler-run-status" role="status" class="small muted"></p></details></div></div>`;
     $('sampler-search').oninput = e => { this.query = e.target.value.toLowerCase().trim(); this.renderNav(); };
     $('sampler-filter').onchange = e => { this.filter = e.target.value; this.renderNav(); };
     $('sampler-save').onclick = () => withSaveFeedback($('sampler-save'), async () => { if (!(await this.save())) throw new Error('Save failed'); }).catch(() => {});
@@ -58,8 +63,21 @@ export class SamplerWorkbench {
     const saved = loadRunInputs({attempts: 1});
     $('sampler-seed').value = saved.seed; $('sampler-attempts').value = saved.attempts;
     persistInput($('sampler-seed'), 'seed'); persistInput($('sampler-attempts'), 'attempts');
+    this.root.append(el('datalist', undefined), el('datalist', undefined)); [this.valueList, this.keyList] = [...this.root.querySelectorAll('datalist')];
+    this.valueList.id = 'sampler-known-values'; this.keyList.id = 'sampler-known-fields';
+    this.instructions ||= {};
+    const instructions = () => valueForm($('sampler-instructions'), this.instructions, {name: 'Run instructions', onError: m => this.report(m, true), onStructure: () => instructions()});
+    instructions();
     this.renderPins();
     this.renderNav(); this.renderDetail(); this.update();
+  }
+  /** Suggest existing choice IDs and field names while typing in entry and rule fields. */
+  refreshSuggestions() {
+    const m = this.config.matrix, ids = new Set(Object.keys(m.event_tags)), keys = new Set(['focus.family', 'focus.id', 'decision.choice', 'domain', ...Object.keys(m.dimensions)]);
+    const visit = items => { for (const item of items) { ids.add(item.id); for (const k of Object.keys(item)) keys.add(k); } };
+    visit(m.competencies); m.competencies.forEach(f => visit(f.behaviors)); Object.values(m.decision_axes).forEach(a => visit(a.variants)); visit(m.domains); Object.values(m.dimensions).forEach(visit);
+    const fill = (list, values) => list.replaceChildren(...[...values].sort().map(v => { const o = el('option'); o.value = v; return o; }));
+    fill(this.valueList, ids); fill(this.keyList, keys);
   }
   renderPins() {
     $('sampler-pins').replaceChildren();
@@ -94,7 +112,7 @@ export class SamplerWorkbench {
     nav.replaceChildren(); let section;
     for (const g of groups) {
       if (section !== g.section) { section = g.section; nav.append(el('h3', section)); }
-      const b = action('', () => { this.selected = g.id; this.choiceQuery = ''; this.selectedRows.clear(); this.renderNav(); this.renderDetail(); });
+      const b = action('', () => { this.selected = g.id; this.inspected = null; this.choiceQuery = ''; this.selectedRows.clear(); this.renderNav(); this.renderDetail(); });
       b.className = 'sw-nav-row' + (g.id === this.selected ? ' selected' : ''); b.setAttribute('aria-current', String(g.id === this.selected));
       b.append(el('span', g.title), el('small', `${g.items.length || '—'}${this.groupChanged(g) ? ' · edited' : ''}`)); nav.append(b);
     }
@@ -112,11 +130,11 @@ export class SamplerWorkbench {
     $('sampler-generate').disabled = dirty || this.saving || this.starting;
     $('sampler-preview-status').textContent = dirty ? 'Save project changes to preview this matrix.' : 'Uses the saved project configuration at request time.';
   }
-  mutate() { this.update(); this.renderNav(); const raw = this.root.querySelector('textarea[aria-label="Group JSON"]'); if (raw && !raw.dataset.edited) { const g = this.group(); raw.value = pretty(g.raw || ['event_tags', 'sampler'].includes(g.id) ? this.config.matrix[g.id] : g.items); } ++this.generation; if ($('sampler-proposal').textContent) $('sampler-preview-status').textContent = 'Previous preview retained below; configuration has changed.'; }
+  mutate() { this.update(); this.renderNav(); ++this.generation; if ($('sampler-proposal').textContent) $('sampler-preview-status').textContent = 'Previous preview retained below; configuration has changed.'; }
   renderDetail() {
-    const g = this.group(), detail = $('sampler-detail'); const previousScroll = detail.querySelector('.sw-table-wrap')?.scrollTop || 0; this.selected = g.id;
+    const g = this.group(), detail = $('sampler-detail'); const previousScroll = detail.querySelector('.sw-table-wrap')?.scrollTop || 0, detailScroll = detail.scrollTop; this.selected = g.id; this.refreshSuggestions();
     detail.replaceChildren(el('div', g.section.toUpperCase() + ' / ' + g.id, 'sw-eyebrow'), el('h2', g.title));
-    detail.append(el('p', g.probability ? 'Per-tag base probability before eligibility, forced tags and the extra-tag cap.' : g.raw ? 'Shared sampler rules. Edit the full group below; validation happens on save.' : 'Compare base weights within this group. Constraints and conditional multipliers can change sampled outcomes.', 'sw-help'));
+    detail.append(el('p', g.probability ? 'Per-tag base probability before eligibility, forced tags and the extra-tag cap.' : g.id === 'sampler' ? 'Global sampler settings. Edit the fields below; validation happens on save.' : g.raw ? 'Shared sampler rules. Pick a rule to edit its conditions and outcome; validation happens on save.' : 'Compare base weights within this group. Constraints and conditional multipliers can change sampled outcomes.', 'sw-help'));
     if (!g.raw && !g.metricOnly) {
       const choices = input('Filter choices in group', this.choiceQuery, v => { this.choiceQuery = v; tableArea.replaceChildren(); this.renderTable(tableArea, this.group()); }, 'search');
       choices.placeholder = 'Filter choices, descriptions or constraints…';
@@ -124,21 +142,19 @@ export class SamplerWorkbench {
     }
     if (g.raw && g.items.length) {
       const rules = el('div', undefined, 'sw-rule-cards');
-      for (const item of g.items) rules.append(action(`${item.id} · When ${Object.entries(item.when || {}).map(([k,v]) => `${label(k)} = ${Array.isArray(v) ? v.join(' or ') : v}`).join('; ')} → ${item.target ? `${item.target} × ${item.factor}` : 'force ' + Object.entries(item.force || {}).map(([k,v]) => `${label(k)} = ${v}`).join('; ')}`, () => this.inspect(item, g)));
+      for (const item of g.items) { const card = action(`${item.id} · ${ruleText(item)}`, () => this.inspect(item, g)); card.dataset.rule = item.id; rules.append(card); }
       detail.append(rules);
+    }
+    if (g.id === 'sampler') {
+      const form = el('div'); detail.append(form);
+      valueForm(form, this.config.matrix.sampler, {name: 'Sampler settings', invalid: this.invalid, prefix: 'sampler:', values: this.valueList.id, keys: this.keyList.id, onChange: () => this.mutate(), onError: m => this.report(m, true), onStructure: () => this.renderDetail()});
     }
     if (!g.metricOnly && g.id !== 'sampler') this.renderStructure(detail, g);
     this.renderMetric(detail, g.metric || g.id);
-    const advanced = el('details', undefined, 'sw-advanced'); advanced.append(el('summary', 'Advanced JSON · rules, constraints & custom fields'));
-    advanced.append(el('p', 'Apply replaces only this group. Other groups and unknown fields are preserved. Invalid configurations are rejected by the shared backend.'));
-    const value = g.id === 'sampler' ? this.config.matrix.sampler : g.id === 'event_tags' ? this.config.matrix.event_tags : g.raw ? this.config.matrix[g.id] : g.items;
-    if (!g.metricOnly) {
-      const raw = el('textarea'); raw.value = pretty(value); raw.spellcheck = false; raw.setAttribute('aria-label', 'Group JSON'); raw.oninput = () => { raw.dataset.edited = 'true'; };
-      advanced.append(raw, action('Apply JSON to project draft', () => { try { const v = JSON.parse(raw.value); this.replaceGroup(g, v); this.mutate(); this.renderDetail(); this.report('Group JSON applied to draft. Save to validate.'); } catch (e) { this.report(e.message, true); } })); detail.append(advanced);
-    }
     const inspect = el('section', undefined, 'sw-inspector'); inspect.id = 'sampler-inspector'; detail.append(inspect);
-    if (g.items.length) this.inspect(g.items[0], g);
+    if (g.items.length) this.inspect(g.items.find(i => i.id === this.inspected) || g.items[0], g);
     const table = detail.querySelector('.sw-table-wrap'); if (table) table.scrollTop = previousScroll;
+    detail.scrollTop = detailScroll;
   }
   renderStructure(detail, g) {
     const panel = el('details', undefined, 'sw-structure');
@@ -170,7 +186,7 @@ export class SamplerWorkbench {
     panel.append(action(g.raw ? 'Copy rule to draft' : 'Copy entry to draft', () => {
       try {
         const index = g.items.findIndex(x => x.id === choices.value);
-        if (index < 0) throw new Error('Select an existing entry to copy. Use Advanced JSON for the first rule.');
+        if (index < 0) throw new Error(g.raw ? 'Select an existing rule to copy, or add a new rule above.' : 'Select an existing entry to copy.');
         const id = ident.value.trim();
         if (!g.raw && (!/^[a-z][a-z0-9_]*$/.test(id) || g.items.some(x => x.id === id))) throw new Error('Use a unique lowercase ID with letters, digits and underscores.');
         if (g.raw) this.config.matrix[g.id].push(clone(this.config.matrix[g.id][index]));
@@ -190,23 +206,12 @@ export class SamplerWorkbench {
       if (g.probability) delete this.config.matrix.event_tags[choices.value];
       else if (g.raw) this.config.matrix[g.id].splice(index, 1);
       else g.items.splice(index, 1);
-      this.invalid.delete(g.id + ':' + choices.value); this.selectedRows.delete(choices.value);
+      // Rule numbers shift on removal, so pending field errors of the whole rule group are dropped.
+      for (const k of [...this.invalid.keys()]) if (k === g.id + ':' + choices.value || k.startsWith(g.id + ':' + (g.raw ? '' : choices.value + ':'))) this.invalid.delete(k);
+      this.selectedRows.delete(choices.value);
       this.mutate(); this.renderDetail(); this.report('Removed from draft. Inspect referring rules before Save; invalid saves retain your draft.');
     }));
     detail.append(panel);
-  }
-  replaceGroup(g, value) {
-    if (['sampler', 'event_tags'].includes(g.id) || g.raw) {
-      if (!value || typeof value !== 'object' || Array.isArray(value) !== Array.isArray(this.config.matrix[g.id])) throw new Error('Keep the original group object/array structure.');
-      this.config.matrix[g.id] = value;
-    } else {
-      if (!Array.isArray(value) || !value.length || value.some(x => !x || typeof x !== 'object' || typeof x.id !== 'string')) throw new Error('Expected a nonempty array of entries with string IDs.');
-      if (g.id === 'focus.family') this.config.matrix.competencies = value;
-      else if (g.id === 'domain') this.config.matrix.domains = value;
-      else if (g.id.startsWith('behavior:')) this.config.matrix.competencies.find(f => 'behavior:' + f.id === g.id).behaviors = value;
-      else if (g.id.startsWith('axis:')) this.config.matrix.decision_axes[g.id.slice(5)].variants = value;
-      else this.config.matrix.dimensions[g.id] = value;
-    }
   }
   renderTable(detail, g) {
     const visible = g.items.filter(i => !this.choiceQuery || pretty(i).toLowerCase().includes(this.choiceQuery.toLowerCase()));
@@ -256,20 +261,48 @@ export class SamplerWorkbench {
     for (const [i, cell] of this.weightCells) { const fraction = g.probability ? i.p : total > 0 ? i.weight / total : null; cell.textContent = fraction === null ? 'Unavailable' : (fraction * 100).toFixed(2) + '%'; cell.style.setProperty('--share', (fraction || 0) * 100 + '%'); }
   }
   inspect(item, g) {
-    const box = $('sampler-inspector'); box.replaceChildren(el('h3', label(item.id)), el('p', item.description || item.objective || item.target_behavior || 'Entry configuration'));
-    const constraints = el('dl', undefined, 'sw-properties');
-    for (const [key, value] of Object.entries(item)) {
-      if (['id', 'weight', 'p', 'description', 'objective', 'target_behavior', 'behaviors'].includes(key)) continue;
-      constraints.append(el('dt', label(key)), el('dd', typeof value === 'object' ? pretty(value) : String(value)));
-    }
-    if (constraints.children.length) box.append(constraints); else box.append(el('p', 'No entry-specific constraints. Global sampler rules still apply.'));
-    const rules = [...this.config.matrix.conditional_weights, ...this.config.matrix.hard_implications].filter(r => pretty(r).includes(item.id));
+    this.inspected = item.id;
+    const box = $('sampler-inspector'); box.replaceChildren(el('h3', label(item.id)), el('p', item.description || item.objective || item.target_behavior || (g.raw ? ruleText(item) : 'Entry configuration')));
+    if (!g.raw) box.append(this.renameControl(item, g));
+    const form = el('div'); box.append(el('h4', g.raw ? 'Rule fields' : 'Constraints & fields'), form);
+    valueForm(form, this.target(g, item), {
+      name: label(item.id), skip: ['id', 'weight', 'p', 'behaviors'], invalid: this.invalid, prefix: `${g.id}:${item.id}:field:`, values: this.valueList.id, keys: this.keyList.id,
+      onChange: () => { this.mutate(); if (g.raw) this.refreshRuleCard(g, item.id); },
+      onError: m => this.report(m, true), onStructure: () => this.renderDetail()
+    });
+    const rules = [...this.config.matrix.conditional_weights, ...this.config.matrix.hard_implications].filter(r => !g.raw && pretty(r).includes(item.id));
     if (rules.length) {
       const list = el('ul', undefined, 'sw-rule-list');
-      for (const rule of rules) list.append(el('li', `When ${Object.entries(rule.when || {}).map(([k, v]) => `${label(k)} = ${Array.isArray(v) ? v.join(' or ') : v}`).join('; ')} → ${rule.target ? `${rule.target} × ${rule.factor}` : 'force ' + Object.entries(rule.force || {}).map(([k,v]) => `${label(k)} = ${v}`).join('; ')}`));
+      for (const rule of rules) list.append(el('li', ruleText(rule)));
       box.append(el('h4', 'Referencing conditions / implications'), list);
     }
     box.append(el('small', g.raw ? 'Shared sampler rule. Eligibility and forced propagation are evaluated by the shared sampler.' : `Linked definition: ${g.metric || g.id}. Eligibility and forced propagation are evaluated by the shared sampler.`));
+  }
+  /** The stored object behind a displayed entry: event tags and rules are shown as copies. */
+  target(g, item) {
+    if (g.probability) return this.config.matrix.event_tags[item.id];
+    if (g.raw) return this.config.matrix[g.id][Number(item.id.slice('Rule '.length)) - 1];
+    return item;
+  }
+  refreshRuleCard(g, id) {
+    const card = this.root.querySelector(`.sw-rule-cards [data-rule="${id}"]`), rule = this.target(g, {id});
+    if (card && rule) card.textContent = `${id} · ${ruleText(rule)}`;
+  }
+  renameControl(item, g) {
+    const name = input('Entry ID', item.id, () => {}), row = el('div', undefined, 'sw-rename');
+    row.append(field('Entry ID', name), action('Rename entry', () => this.rename(g, item, name.value.trim())));
+    return row;
+  }
+  rename(g, item, id) {
+    const old = item.id; if (id === old) return;
+    if (!/^[a-z][a-z0-9_]*$/.test(id) || g.items.some(x => x.id === id)) return this.report('Use a unique lowercase ID with letters, digits and underscores.', true);
+    if (g.probability) this.config.matrix.event_tags = Object.fromEntries(Object.entries(this.config.matrix.event_tags).map(([k, v]) => [k === old ? id : k, v]));
+    else item.id = id;
+    const before = g.id + ':' + old;
+    for (const k of [...this.invalid.keys()]) if (k === before || k.startsWith(before + ':')) { this.invalid.set(g.id + ':' + id + k.slice(before.length), this.invalid.get(k)); this.invalid.delete(k); }
+    if (this.selectedRows.delete(old)) this.selectedRows.add(id);
+    this.inspected = id; this.mutate(); this.renderDetail();
+    this.report(`Renamed ${old} to ${id} in the draft. Rules, requirements and pins that mention ${old} are not rewritten; update them before saving.`);
   }
   renderMetric(detail, key) {
     const definition = this.config.definitions[key]; if (!definition) return;
@@ -300,7 +333,7 @@ export class SamplerWorkbench {
       const newer = this.invalid.size > 0 || pretty(this.config) !== pretty(submitted), retained = this.config, retainedInvalid = new Map(this.invalid);
       const rowSelection = new Set(this.selectedRows); this.adopt(result); this.selectedRows = rowSelection; if (newer) { this.config.matrix = retained.matrix; this.config.metric_options = retained.metric_options; this.invalid = retainedInvalid; }
       this.renderPins(); this.renderNav(); if (!newer) this.renderDetail(); this.report(newer ? 'Submitted changes saved. Newer edits remain in your draft.' : 'Project configuration saved. Existing runs are unchanged.'); ++this.generation; return true;
-    } catch (e) { this.report('Save rejected; your draft is retained. ' + e.message + ' If another editor changed settings, copy your group JSON before discarding and reloading.', true); return false; }
+    } catch (e) { this.report('Save rejected; your draft is retained. ' + e.message + ' If another editor changed settings, note your edits before discarding and reloading.', true); return false; }
     finally { this.saving = false; this.update(); }
   }
   async generate() {
@@ -309,7 +342,7 @@ export class SamplerWorkbench {
     if ($('sampler-seed').value === '' || !Number.isSafeInteger(seed) || !Number.isInteger(count) || count < 1 || count > 1000 || !Number.isSafeInteger(seed + count - 1)) return this.report('Supply a safe integer seed and 1–1000 attempts.', true);
     this.starting = true; this.update();
     try {
-      const instructions = JSON.parse($('sampler-instructions').value);
+      const instructions = clone(this.instructions);
       const requests = Array.from({length:count}, (_, i) => ({seed:seed+i, overrides:{...this.pins}}));
       const run = await this.api('/generation/runs', 'POST', {requests, instructions});
       $('sampler-run-status').textContent = `Started ${count} attempts · job ${run.job_id}. Inputs and pins are frozen for this run.`;
@@ -325,7 +358,8 @@ export class SamplerWorkbench {
     try {
       const result = await this.api('/sampler/proposals', 'POST', {seed, overrides});
       if (generation !== this.generation) return;
-      $('sampler-proposal').textContent = pretty({proposal: result.proposal, payload_digest: result.payload_digest, matrix_digest: result.frozen.configuration.matrix_digest, settings_revision: result.frozen.settings_revision});
+      this.lastPreview = {proposal: result.proposal, payload_digest: result.payload_digest, matrix_digest: result.frozen.configuration.matrix_digest, settings_revision: result.frozen.settings_revision};
+      $('sampler-proposal').replaceChildren(valueView(this.lastPreview));
       this.report('Saved proposal snapshot created. Pins apply only to this request.');
     } catch (e) { this.report('Preview rejected: ' + e.message, true); }
     finally { this.update(); }
