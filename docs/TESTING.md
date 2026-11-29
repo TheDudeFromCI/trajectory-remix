@@ -47,6 +47,10 @@ python tests/run_sampler_frontend.py
 python tests/run_generation_frontend.py
 ```
 
+Tool call logging (`python -m pytest -q tests/test_tool_call_log.py`) checks that every
+Assembly, review and Assistant tool call gets one job log line naming the tool, trajectory and
+endpoint, without its arguments.
+
 Log status levels and failure explanations (`python -m pytest -q tests/test_log_status.py`)
 check that each log line keeps its level, that old log tables gain the column, that HTTP, timeout,
 connection and missing-key failures say why without copying provider bodies or exception text, and
