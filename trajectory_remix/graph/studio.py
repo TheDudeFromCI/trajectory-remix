@@ -82,9 +82,12 @@ class Studio:
             size=size_of(record.source, [label.model_dump() for label in settings.size_labels]),
         )
 
-    def update_settings(self, settings, expected_revision):
+    def update_settings(self, settings, expected_revision, resolutions=None):
         record = self.store.update_settings(
-            ProjectSettings.model_validate(settings), expected_revision, rebase=True
+            ProjectSettings.model_validate(settings),
+            expected_revision,
+            rebase=True,
+            resolutions=resolutions,
         )
         # Reuse the saved settings: reloading them would re-read and re-validate every tokenizer.
         self.jobs.configure_endpoints(record)
