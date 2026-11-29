@@ -1,3 +1,4 @@
+import {withSaveFeedback} from './save-feedback.js';
 import {renderEndpointSettings, renderDefaultSettings, renderGenerationSettings} from './project-settings.js';
 import {renderValidationSettings} from './validation-settings.js';
 import {JobsView} from './jobs-view.js';
@@ -199,11 +200,13 @@ export class StudioUI {
     // A conflict can be resolved from the marker itself.
     setAttr(indicator, 'role', resolvable ? 'button' : 'status'); setAttr(indicator, 'tabindex', resolvable ? '0' : null);
     indicator.className = `tag tone-${locked || failed ? 'warning' : dirty ? 'accent' : 'muted'}${resolvable ? ' is-actionable' : ''}`;
-    indicator.hidden = !this.record;
+    this.showDirtyMarker();
     this.metricsEditor?.sync({id: this.record ? this.id : null, revision: this.record?.revision, locked});
     setText($('trajectory-title'), this.id || 'No trajectory selected'); setAttr($('trajectory-title'), 'data-tip', null);
     this.autoSave.schedule();
   }
+  /** The marker describes the trajectory being edited, so other views (Jobs, Review Settings…) hide it. */
+  showDirtyMarker() { $('dirty-indicator').hidden = !this.record || currentView() !== 'workspace'; }
   editorState() {
     const ids = ['event-content', 'content-mode', 'event-kind', 'event-window', 'call-id', 'tool-id', 'chat-speaker', 'delivery', 'weight'];
     const flags = ['chain', 'replace-body', 'close-window', 'masked', 'begin', 'end', 'echo-chat'];
@@ -775,8 +778,19 @@ export class StudioUI {
     const mib = value => (value / 1048576).toFixed(value >= 1048576 ? 1 : 2) + ' MiB';
     $('log-usage').replaceChildren(stat(String(usage.entries), 'Retained log lines'), stat(mib(usage.bytes || 0), 'Used'), stat(usage.cap_mib === null || usage.cap_mib === undefined ? 'Unlimited' : usage.cap_mib + ' MiB', 'Cache limit'));
   }
+  /** PUT the settings draft; when it clashes with a newer save, let the user choose mine or theirs and retry. */
+  async putSettings() {
+    const body = {settings: restoreSettings(JSON.parse($('settings-json').value)), expected_revision: this.settingsDraftRevision ?? this.settingsRecord.revision};
+    try { return await api('/settings', 'PUT', body); } catch (error) {
+      const conflicts = error.data?.conflicts;
+      if (!Array.isArray(conflicts) || !conflicts.length) throw error;
+      const resolutions = await this.conflictResolver.open(conflicts);
+      if (!resolutions) throw new Error('Not saved: settings changed elsewhere and the conflict was not resolved.');
+      return api('/settings', 'PUT', {...body, resolutions});
+    }
+  }
   async saveSettings(dialog) {
-    await api('/settings', 'PUT', {settings: restoreSettings(JSON.parse($('settings-json').value)), expected_revision: this.settingsDraftRevision ?? this.settingsRecord.revision});
+    await this.putSettings();
     await this.loadSettings(); await this.refreshSelected(); this.preview.invalidate(); this.schedulePreview(); if (dialog) $(dialog).close(); message('Project settings saved. New runs use these settings; existing runs retain their frozen configuration.');
   }
   async openReview() {
@@ -1104,9 +1118,9 @@ export class StudioUI {
     on('settings-button', 'click', () => this.openSettings());
     if ($('generation-settings-button')) on('generation-settings-button', 'click', () => this.openGenerationSettings());
     if ($('generation-sampler-button')) on('generation-sampler-button', 'click', () => { $('generation-settings-dialog').close(); $('sampler-tab').click(); });
-    on('review-settings-save', 'click', () => this.saveSettings());
+    on('review-settings-save', 'click', e => withSaveFeedback(e.currentTarget, () => this.saveSettings()));
     on('settings-json', 'change', () => { this.renderToolSettings(); this.renderSettingsForms(); });
-    on('settings-save', 'click', () => this.saveSettings('settings-dialog'));
+    on('settings-save', 'click', e => withSaveFeedback(e.currentTarget, () => this.saveSettings('settings-dialog')));
     on('logs-clear', 'click', async () => { await api('/logs', 'DELETE'); await this.renderLogUsage(); message('Log cache cleared.'); });
     on('diagnostics-summary', 'click', () => $('tab-problems').click());
     on('import-button', 'click', () => $('file-input').click()); on('file-input', 'change', async () => { const file = $('file-input').files[0]; if (!file) return; const r = await api('/imports', 'POST', {text: await file.text()}); await this.inspectJob(r.job_id); $('file-input').value = ''; });
@@ -1116,6 +1130,7 @@ export class StudioUI {
     on('bulk-start', 'click', async () => { const action = $('bulk-action').value; if (action === 'export') return this.exportMatches(); if (action === 'review') return this.startReview({bulk: true}); const config = action === 'delete' ? {} : {value: action === 'stage' ? Number($('bulk-value').value) : $('bulk-value').value}; const r = await api('/bulk', 'POST', {query: this.query(), action, config}); this.ownedBulk.add(r.job_id); await this.inspectJob(r.job_id); });
     this.conflictResolver = new ConflictResolver($('conflict-dialog'));
     on('dirty-indicator', 'click', () => this.resolveConflicts());
+    document.addEventListener('studio-view', () => this.showDirtyMarker());
     on('dirty-indicator', 'keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && this.saveConflicts()) { e.preventDefault(); return this.resolveConflicts(); } });
     on('undo-edit', 'click', () => this.restore(true)); on('redo-edit', 'click', () => this.restore(false));
     on('review-source', 'click', () => this.startReview());

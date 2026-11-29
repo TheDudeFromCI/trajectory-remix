@@ -48,6 +48,7 @@ class Replace(DTO):
 class SettingsEdit(DTO):
     expected_revision: int = Field(ge=1)
     settings: ProjectSettings
+    resolutions: list[Resolution] = Field(default_factory=list, max_length=10_000)
 
 
 class Delete(DTO):
@@ -316,7 +317,10 @@ def create_studio_app(
 
     @router.put("/settings")
     def settings_update(body: SettingsEdit):
-        return JSONResponse(studio.update_settings(body.settings, body.expected_revision))
+        resolutions = {tuple(r.path): r.keep for r in body.resolutions}
+        return JSONResponse(
+            studio.update_settings(body.settings, body.expected_revision, resolutions)
+        )
 
     @router.get("/settings/default-review-checklists")
     def default_review_checklists():
