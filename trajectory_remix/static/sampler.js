@@ -1,4 +1,5 @@
 /* UI B: project draft editor over the shared sampler/registry REST API. */
+import {withSaveFeedback} from './save-feedback.js';
 import {loadRunInputs, persistInput, resolveSeed} from './run-inputs.js';
 const $ = id => document.getElementById(id);
 const clone = value => structuredClone(value);
@@ -49,7 +50,7 @@ export class SamplerWorkbench {
     <div class="sw-main"><section id="sampler-detail"></section><details class="sw-preview"><summary>Proposal preview &amp; generation <span>Fixed seed · saved project · per-run pins</span></summary><p>Sample one proposal from the saved matrix to see what a run would ask for. Pins force a choice for previews and generation without editing weights. Previews make no model or compiler calls.</p><div class="sw-preview-controls"><label>Seed<input id="sampler-seed" type="number" step="1" value="0" title="0 picks a random seed"></label><button id="sampler-preview">Sample one proposal</button></div><div id="sampler-pins" class="sw-pins"></div><p id="sampler-preview-status" role="status"></p><pre id="sampler-proposal"></pre><hr><h3>Generate with these pins</h3><div class="sw-generate"><label>Attempts<input id="sampler-attempts" type="number" min="1" max="1000" step="1" value="1"></label><button id="sampler-generate" class="primary">Start generation</button></div><details class="collapsible"><summary>Advanced Flow instructions</summary><div class="collapsible-body"><label>Run instructions JSON<textarea id="sampler-instructions">{}</textarea></label></div></details><p id="sampler-run-status" role="status" class="small muted"></p></details></div></div>`;
     $('sampler-search').oninput = e => { this.query = e.target.value.toLowerCase().trim(); this.renderNav(); };
     $('sampler-filter').onchange = e => { this.filter = e.target.value; this.renderNav(); };
-    $('sampler-save').onclick = () => this.save();
+    $('sampler-save').onclick = () => withSaveFeedback($('sampler-save'), async () => { if (!(await this.save())) throw new Error('Save failed'); }).catch(() => {});
     $('sampler-reload').onclick = async () => { if (this.dirty() && !confirm('Discard your draft and load the latest saved configuration?')) return; try { this.adopt(await this.api('/sampler')); this.renderPins(); this.renderNav(); this.renderDetail(); this.update(); ++this.generation; this.report('Latest saved configuration loaded.'); } catch (e) { this.report(e.message, true); } };
     $('sampler-reset').onclick = () => { if (!this.dirty() || confirm('Discard all unsaved matrix and metric changes?')) { this.adopt(this.record); this.renderPins(); this.renderNav(); this.renderDetail(); this.update(); this.report('Draft discarded.'); } };
     $('sampler-preview').onclick = () => this.preview();
@@ -289,8 +290,8 @@ export class SamplerWorkbench {
     panel.append(field('Absolute band (metric units)', absolute), field('Relative band (fraction; 0.1 = 10%)', relative)); detail.append(panel);
   }
   async save() {
-    if (this.saving) return;
-    if (this.invalid.size) return this.report('Resolve invalid numeric fields before saving: ' + [...this.invalid.keys()].join(', '), true);
+    if (this.saving) return false;
+    if (this.invalid.size) return this.report('Resolve invalid numeric fields before saving: ' + [...this.invalid.keys()].join(', '), true), false;
     this.saving = true; this.update();
     // Freeze the submitted draft; edits made while the request is pending are retained.
     const submitted = clone(this.config);
@@ -298,8 +299,8 @@ export class SamplerWorkbench {
       const result = await this.api('/sampler', 'PUT', {matrix: submitted.matrix, metric_options: submitted.metric_options, expected_revision: this.record.settings_revision});
       const newer = this.invalid.size > 0 || pretty(this.config) !== pretty(submitted), retained = this.config, retainedInvalid = new Map(this.invalid);
       const rowSelection = new Set(this.selectedRows); this.adopt(result); this.selectedRows = rowSelection; if (newer) { this.config.matrix = retained.matrix; this.config.metric_options = retained.metric_options; this.invalid = retainedInvalid; }
-      this.renderPins(); this.renderNav(); if (!newer) this.renderDetail(); this.report(newer ? 'Submitted changes saved. Newer edits remain in your draft.' : 'Project configuration saved. Existing runs are unchanged.'); ++this.generation;
-    } catch (e) { this.report('Save rejected; your draft is retained. ' + e.message + ' If another editor changed settings, copy your group JSON before discarding and reloading.', true); }
+      this.renderPins(); this.renderNav(); if (!newer) this.renderDetail(); this.report(newer ? 'Submitted changes saved. Newer edits remain in your draft.' : 'Project configuration saved. Existing runs are unchanged.'); ++this.generation; return true;
+    } catch (e) { this.report('Save rejected; your draft is retained. ' + e.message + ' If another editor changed settings, copy your group JSON before discarding and reloading.', true); return false; }
     finally { this.saving = false; this.update(); }
   }
   async generate() {
