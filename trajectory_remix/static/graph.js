@@ -776,8 +776,19 @@ export class StudioUI {
     const mib = value => (value / 1048576).toFixed(value >= 1048576 ? 1 : 2) + ' MiB';
     $('log-usage').replaceChildren(stat(String(usage.entries), 'Retained log lines'), stat(mib(usage.bytes || 0), 'Used'), stat(usage.cap_mib === null || usage.cap_mib === undefined ? 'Unlimited' : usage.cap_mib + ' MiB', 'Cache limit'));
   }
+  /** PUT the settings draft; when it clashes with a newer save, let the user choose mine or theirs and retry. */
+  async putSettings() {
+    const body = {settings: restoreSettings(JSON.parse($('settings-json').value)), expected_revision: this.settingsDraftRevision ?? this.settingsRecord.revision};
+    try { return await api('/settings', 'PUT', body); } catch (error) {
+      const conflicts = error.data?.conflicts;
+      if (!Array.isArray(conflicts) || !conflicts.length) throw error;
+      const resolutions = await this.conflictResolver.open(conflicts);
+      if (!resolutions) throw new Error('Not saved: settings changed elsewhere and the conflict was not resolved.');
+      return api('/settings', 'PUT', {...body, resolutions});
+    }
+  }
   async saveSettings(dialog) {
-    await api('/settings', 'PUT', {settings: restoreSettings(JSON.parse($('settings-json').value)), expected_revision: this.settingsDraftRevision ?? this.settingsRecord.revision});
+    await this.putSettings();
     await this.loadSettings(); await this.refreshSelected(); this.preview.invalidate(); this.schedulePreview(); if (dialog) $(dialog).close(); message('Project settings saved. New runs use these settings; existing runs retain their frozen configuration.');
   }
   async openReview() {
