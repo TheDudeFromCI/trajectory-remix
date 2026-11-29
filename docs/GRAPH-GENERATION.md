@@ -431,7 +431,10 @@ edits made so far. Frozen runs keep their endpoint settings, including context l
 ### Watch a running job
 
 The existing job log shows timestamped admission, request queue/start, response,
-draft and assembly, review verdict and trajectory outcome messages. Each line has a
+draft and assembly, review verdict and trajectory outcome messages. Every tool call a
+model makes, on any endpoint, gets its own line such as
+`Assembly tool: create_event trajectory=… endpoint=…` (or `Review tool:`, `Assistant tool:`).
+Only the tool name is logged, never its arguments. Each line has a
 status level (`info`, `success`, `warning` or `error`) that the dashboard shows as a
 colour; `GET /jobs/{job}/logs` returns it as `level` on every item. Elapsed-time
 heartbeat lines ("Still waiting for model response") are off by default; set

@@ -25,6 +25,7 @@ from .progress import label
 from .provider import assistant_message, invalid_reason
 from .sampling import SamplerService
 from .storage import RevisionConflict
+from .tool_log import log_tool_calls
 
 DRIVER = draft_assembly.DRIVER
 
@@ -716,6 +717,7 @@ class GenerationService:
             terminal = None
         else:
             cp["errors"] = 0
+            log_tool_calls(self.jobs, session["phase"], message, ticket)
             source, terminal = authoring_session.step(source, settings, session, message)
         if terminal is None:
             if session["exchanges"] >= settings.generation.max_authoring_exchanges:
@@ -888,7 +890,7 @@ class GenerationService:
             finished = False
         else:
             cp["errors"] = 0
-            self._log_assist_tools(ticket.job_id, message)
+            log_tool_calls(self.jobs, "assistant", message, ticket)
             # A session queued before proposals existed starts its copy here.
             session.setdefault("working", source.to_dict())
             session.setdefault("base_revision", ticket.payload["source_revision"])
@@ -901,11 +903,6 @@ class GenerationService:
             self._assist_end(ticket.job_id, source, cp, "exchange_limit", ticket)
         else:
             self._save(ticket.job_id, source, cp, ticket=ticket)
-
-    def _log_assist_tools(self, job, message):
-        """One line per tool call; the editor reads them to show "Running <tool>"."""
-        for call in message.get("tool_calls", []):
-            self.jobs.progress(job, f"Assistant tool: {call['function']['name']}")
 
     def _assist_finish(self, ticket, source, cp):
         session = cp.pop("authoring_session")

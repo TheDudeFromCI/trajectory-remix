@@ -12,7 +12,8 @@ async def test_each_assistant_tool_call_is_logged(tmp_path):
     fake.responses = [turn(edit(), reply(comment, True, "Rewrote x."))]
     job = await run(gen, record)
     lines = [i["text"] for i in gen.jobs.logs(job)["items"] if "Assistant tool:" in i["text"]]
-    assert [line.rsplit("Assistant tool: ", 1)[1] for line in lines] == ["update_event", "reply"]
+    names = [line.split("Assistant tool: ", 1)[1].split()[0] for line in lines]
+    assert names == ["update_event", "reply"]
 
 
 def test_job_summaries_report_how_long_a_job_has_run(client):  # noqa: F811
