@@ -1,3 +1,4 @@
+import {withSaveFeedback} from './save-feedback.js';
 import {renderEndpointSettings, renderDefaultSettings, renderGenerationSettings} from './project-settings.js';
 import {renderValidationSettings} from './validation-settings.js';
 import {JobsView} from './jobs-view.js';
@@ -1104,9 +1105,9 @@ export class StudioUI {
     on('settings-button', 'click', () => this.openSettings());
     if ($('generation-settings-button')) on('generation-settings-button', 'click', () => this.openGenerationSettings());
     if ($('generation-sampler-button')) on('generation-sampler-button', 'click', () => { $('generation-settings-dialog').close(); $('sampler-tab').click(); });
-    on('review-settings-save', 'click', () => this.saveSettings());
+    on('review-settings-save', 'click', e => withSaveFeedback(e.currentTarget, () => this.saveSettings()));
     on('settings-json', 'change', () => { this.renderToolSettings(); this.renderSettingsForms(); });
-    on('settings-save', 'click', () => this.saveSettings('settings-dialog'));
+    on('settings-save', 'click', e => withSaveFeedback(e.currentTarget, () => this.saveSettings('settings-dialog')));
     on('logs-clear', 'click', async () => { await api('/logs', 'DELETE'); await this.renderLogUsage(); message('Log cache cleared.'); });
     on('diagnostics-summary', 'click', () => $('tab-problems').click());
     on('import-button', 'click', () => $('file-input').click()); on('file-input', 'change', async () => { const file = $('file-input').files[0]; if (!file) return; const r = await api('/imports', 'POST', {text: await file.text()}); await this.inspectJob(r.job_id); $('file-input').value = ''; });
