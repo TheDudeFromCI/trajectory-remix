@@ -209,6 +209,10 @@ const ack = await module.api('/trajectories', 'POST', {format:'kidra-trajectory-
 await ui.select(ack.source.id);
 // Switching to a source with other windows must not leave a stale dirty badge.
 assert.equal(ui.isDirty(),false); assert.match($('dirty-indicator').textContent,/^Saved/);
+// The marker belongs to the Editor: other views such as Metrics or Review Settings hide it.
+assert.equal($('dirty-indicator').hidden,true); $('trajectory-tab').click();
+assert.equal($('dirty-indicator').hidden,false); $('review-tab').click(); assert.equal($('dirty-indicator').hidden,true);
+$('jobs-button').click(); assert.equal($('dirty-indicator').hidden,true); $('trajectory-tab').click(); assert.equal($('dirty-indicator').hidden,false);
 assert.equal(ui.diagnostics.filter(d=>d.code==='open_window').length,2);
 assert.equal(ui.windowsPanel.selected,'a'); $('window-edit').click();
 assert.equal($('window-left-open').checked,false);

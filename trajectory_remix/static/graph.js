@@ -200,11 +200,13 @@ export class StudioUI {
     // A conflict can be resolved from the marker itself.
     setAttr(indicator, 'role', resolvable ? 'button' : 'status'); setAttr(indicator, 'tabindex', resolvable ? '0' : null);
     indicator.className = `tag tone-${locked || failed ? 'warning' : dirty ? 'accent' : 'muted'}${resolvable ? ' is-actionable' : ''}`;
-    indicator.hidden = !this.record;
+    this.showDirtyMarker();
     this.metricsEditor?.sync({id: this.record ? this.id : null, revision: this.record?.revision, locked});
     setText($('trajectory-title'), this.id || 'No trajectory selected'); setAttr($('trajectory-title'), 'data-tip', null);
     this.autoSave.schedule();
   }
+  /** The marker describes the trajectory being edited, so other views (Jobs, Review Settings…) hide it. */
+  showDirtyMarker() { $('dirty-indicator').hidden = !this.record || currentView() !== 'workspace'; }
   editorState() {
     const ids = ['event-content', 'content-mode', 'event-kind', 'event-window', 'call-id', 'tool-id', 'chat-speaker', 'delivery', 'weight'];
     const flags = ['chain', 'replace-body', 'close-window', 'masked', 'begin', 'end', 'echo-chat'];
@@ -1117,6 +1119,7 @@ export class StudioUI {
     on('bulk-start', 'click', async () => { const action = $('bulk-action').value; if (action === 'export') return this.exportMatches(); if (action === 'review') return this.startReview({bulk: true}); const config = action === 'delete' ? {} : {value: action === 'stage' ? Number($('bulk-value').value) : $('bulk-value').value}; const r = await api('/bulk', 'POST', {query: this.query(), action, config}); this.ownedBulk.add(r.job_id); await this.inspectJob(r.job_id); });
     this.conflictResolver = new ConflictResolver($('conflict-dialog'));
     on('dirty-indicator', 'click', () => this.resolveConflicts());
+    document.addEventListener('studio-view', () => this.showDirtyMarker());
     on('dirty-indicator', 'keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && this.saveConflicts()) { e.preventDefault(); return this.resolveConflicts(); } });
     on('undo-edit', 'click', () => this.restore(true)); on('redo-edit', 'click', () => this.restore(false));
     on('review-source', 'click', () => this.startReview());
